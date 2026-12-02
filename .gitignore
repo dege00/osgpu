@@ -8,6 +8,7 @@ media
 staticfiles
 .env
 .env.local
+.env.bak*
 *.bak
 *.log
 .run-logs/

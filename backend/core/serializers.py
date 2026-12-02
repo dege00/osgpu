@@ -7,7 +7,7 @@ from rest_framework import serializers
 from .fields import RelativeImageField
 from .imagens import MAX_IMAGEM_BYTES, erro_imagem, reduzir_imagem, validar_imagem
 from .permissoes import ordens_visiveis
-from .models import Cliente, FotoOS, HistoricoStatus, ItemOS, Lancamento, Loja, OrdemServico, Peca, Usuario
+from .models import Cliente, FotoOS, HistoricoStatus, ItemChecklist, ItemOS, Lancamento, Loja, OrdemServico, Peca, Servico, Usuario
 
 
 class ImagemLimitada(RelativeImageField):
@@ -99,18 +99,57 @@ class PecaSerializer(serializers.ModelSerializer):
     def get_estoque_baixo(self, o):
         return o.quantidade <= o.minimo
 
+
+class ItemChecklistSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ItemChecklist
+        fields = ["id", "categoria", "nome", "ordem"]
+        extra_kwargs = {"ordem": {"read_only": True}}
+
+    def validate_nome(self, valor):
+        nome = valor.strip()
+        if not nome:
+            raise serializers.ValidationError("Informe o nome do item.")
+        if len(nome) > 80:
+            raise serializers.ValidationError("O nome pode ter no máximo 80 caracteres.")
+        request = self.context.get("request")
+        loja_id = request.user.loja_id if request else None
+        categoria = self.initial_data.get("categoria") or getattr(self.instance, "categoria", None)
+        if loja_id and categoria:
+            iguais = ItemChecklist.objects.filter(loja_id=loja_id, categoria=categoria, nome__iexact=nome)
+            if self.instance:
+                iguais = iguais.exclude(pk=self.instance.pk)
+            if iguais.exists():
+                raise serializers.ValidationError("Já existe um item com esse nome.")
+        return nome
+
     def validate(self, data):
-        r = self.context.get("request")
-        if r and not r.user.eh_admin:
-            data.pop("custo", None)
+        if self.instance:
+            return data
+        request = self.context.get("request")
+        categoria = data.get("categoria")
+        if request and categoria and ItemChecklist.objects.filter(loja_id=request.user.loja_id, categoria=categoria).count() >= 40:
+            raise serializers.ValidationError("Limite de 40 itens por categoria.")
         return data
 
-    def to_representation(self, instance):
-        data = super().to_representation(instance)
-        r = self.context.get("request")
-        if not (r and r.user.eh_admin):
-            data.pop("custo", None)
-        return data
+
+class ServicoSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Servico
+        fields = ["id", "nome", "preco", "ativo"]
+
+    def validate_nome(self, valor):
+        nome = valor.strip()
+        if not nome:
+            raise serializers.ValidationError("Informe o nome do serviço.")
+        request = self.context.get("request")
+        if request and request.user.loja_id:
+            iguais = Servico.objects.filter(loja_id=request.user.loja_id, nome__iexact=nome)
+            if self.instance:
+                iguais = iguais.exclude(pk=self.instance.pk)
+            if iguais.exists():
+                raise serializers.ValidationError("Já existe um serviço com esse nome nesta loja.")
+        return nome
 
 
 class ItemOSSerializer(serializers.ModelSerializer):
@@ -118,20 +157,19 @@ class ItemOSSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = ItemOS
-        fields = ["id", "os", "tipo", "peca", "descricao", "quantidade", "valor_unitario", "custo_unitario", "subtotal"]
+        fields = ["id", "os", "tipo", "peca", "servico", "descricao", "quantidade", "valor_unitario", "custo_unitario", "subtotal"]
         extra_kwargs = {"descricao": {"required": False}, "valor_unitario": {"required": False},
                         "custo_unitario": {"required": False}, "quantidade": {"min_value": 1}}
 
     def validate(self, d):
         request = self.context["request"]
         loja = request.user.loja
-        if not request.user.eh_admin:
-            d.pop("custo_unitario", None)
         os_ = d.get("os") or getattr(self.instance, "os", None)
         if not os_ or not ordens_visiveis(request.user).filter(pk=os_.pk).exists():
             raise serializers.ValidationError("OS inválida.")
         tipo = d.get("tipo") or getattr(self.instance, "tipo", None)
         peca = d.get("peca") or getattr(self.instance, "peca", None)
+        servico = d.get("servico") or getattr(self.instance, "servico", None)
         if tipo == "peca" and not peca:
             raise serializers.ValidationError({"peca": "Escolha a peça."})
         if peca:
@@ -141,16 +179,17 @@ class ItemOSSerializer(serializers.ModelSerializer):
             if not self.instance:
                 d.setdefault("valor_unitario", peca.preco)
                 d.setdefault("custo_unitario", peca.custo)
+        if servico:
+            if tipo != ItemOS.Tipo.SERVICO:
+                raise serializers.ValidationError({"servico": "Serviço só pode ser usado no tipo serviço."})
+            if servico.loja_id != loja.id or not servico.ativo:
+                raise serializers.ValidationError("Serviço inválido.")
+            d.setdefault("descricao", servico.nome)
+            if not self.instance:
+                d.setdefault("valor_unitario", servico.preco)
         if not (d.get("descricao") or getattr(self.instance, "descricao", None)):
             raise serializers.ValidationError({"descricao": "Informe a descrição."})
         return d
-
-    def to_representation(self, instance):
-        data = super().to_representation(instance)
-        r = self.context.get("request")
-        if not (r and r.user.eh_admin):
-            data.pop("custo_unitario", None)
-        return data
 
 
 class FotoSerializer(serializers.ModelSerializer):
@@ -191,12 +230,14 @@ class OSSerializer(serializers.ModelSerializer):
     custo = serializers.SerializerMethodField()
     lucro = serializers.SerializerMethodField()
     pago = serializers.DecimalField(max_digits=12, decimal_places=2, read_only=True)
+    checklist_itens = serializers.JSONField(required=False)
+    observacao_entrada = serializers.CharField(required=False, allow_blank=True, max_length=2000)
 
     class Meta:
         model = OrdemServico
         fields = ["id", "numero", "cliente", "cliente_nome", "cliente_telefone", "tecnico", "categoria", "tipo_aparelho",
                   "marca", "modelo", "numero_serie", "imei", "senha_aparelho", "acessorios", "defeito", "laudo",
-                  "checklist", "status",
+                  "checklist", "checklist_itens", "observacao_entrada", "status",
                   "status_label", "token", "assinatura", "desconto", "garantia_dias", "previsao_entrega",
                   "criado_em", "atualizado_em", "entregue_em", "itens", "fotos", "historico", "subtotal", "total",
                   "custo", "lucro", "pago"]
@@ -209,30 +250,54 @@ class OSSerializer(serializers.ModelSerializer):
             fields["tecnico"].queryset = Usuario.objects.filter(loja_id=request.user.loja_id)
         return fields
 
-    # custo/lucro só para administradores
-    def _admin(self):
-        r = self.context.get("request")
-        return bool(r and r.user.eh_admin)
-
     def get_custo(self, o):
-        return o.custo if self._admin() else None
+        return o.custo
 
     def get_lucro(self, o):
-        return o.lucro if self._admin() else None
+        return o.lucro
 
     def validate_cliente(self, c):
         if c.loja_id != self.context["request"].user.loja_id:
             raise serializers.ValidationError("Cliente inválido.")
         return c
 
-    def validate_desconto(self, valor):
-        r = self.context.get("request")
-        atual = self.instance.desconto if self.instance else 0
-        if r and r.user.cargo == Usuario.Cargo.TECNICO and not r.user.eh_admin and valor != atual:
-            raise serializers.ValidationError("Só administrador ou atendente aplica desconto.")
-        return valor
+    def validate_checklist_itens(self, valor):
+        if self.instance:
+            return self.instance.checklist_itens
+        if not isinstance(valor, list):
+            raise serializers.ValidationError("Checklist inválido: envie uma lista de itens.")
+        if len(valor) > 60:
+            raise serializers.ValidationError("O checklist pode ter no máximo 60 itens respondidos.")
+        limpos = []
+        for item in valor:
+            if not isinstance(item, dict):
+                raise serializers.ValidationError("Cada item do checklist deve ter nome e resposta.")
+            if set(item) - {"nome", "resposta"}:
+                raise serializers.ValidationError("Formato inválido no checklist: use apenas nome e resposta.")
+            nome, resposta = item.get("nome"), item.get("resposta")
+            if not isinstance(nome, str):
+                raise serializers.ValidationError("Nome do item inválido.")
+            nome = nome.strip()
+            if not nome or len(nome) > 80:
+                raise serializers.ValidationError("Nome do item deve ter de 1 a 80 caracteres.")
+            if resposta not in ("sim", "nao"):
+                raise serializers.ValidationError("Resposta inválida: use sim ou nao.")
+            limpos.append({"nome": nome, "resposta": resposta})
+        return limpos
+
+    def validate_observacao_entrada(self, valor):
+        if self.instance:
+            return self.instance.observacao_entrada
+        if not isinstance(valor, str):
+            raise serializers.ValidationError("Observações inválidas.")
+        if len(valor.strip()) > 2000:
+            raise serializers.ValidationError("As observações podem ter no máximo 2000 caracteres.")
+        return valor.strip()
 
     def validate(self, data):
+        if self.instance:
+            data.pop("checklist_itens", None)
+            data.pop("observacao_entrada", None)
         categoria = data.get(
             "categoria", getattr(self.instance, "categoria", OrdemServico.Categoria.OUTRO)
         )

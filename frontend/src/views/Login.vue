@@ -2,7 +2,6 @@
 import { computed, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { api, setSession } from '../api'
-import LogoSecreta from '../components/LogoSecreta.vue'
 import { tema, urlTema } from '../composables/useTema'
 const router = useRouter()
 const erro = ref(''), carregando = ref(false)
@@ -37,9 +36,7 @@ async function entrar() {
     <video v-if="usarVideo" class="login-video" :src="urlVideo" autoplay muted loop playsinline preload="metadata"
       disablepictureinpicture aria-hidden="true" @error="videoFalhou = true"></video>
     <form class="card caixa login-caixa" :style="{ '--caixa-op': tema.caixa_opacidade / 100 }" @submit.prevent="entrar">
-      <LogoSecreta :tamanho="56" class="login-logo" />
       <h1>Entrar</h1>
-      <p class="mudo">Ordens de serviço, estoque e caixa no celular.</p>
       <div v-if="erro" class="erro" role="alert">{{ erro }}</div>
       <label>Usuário<input v-model="f.username" autocomplete="username" required /></label>
       <label>Senha<input v-model="f.senha" type="password" autocomplete="current-password" required /></label>

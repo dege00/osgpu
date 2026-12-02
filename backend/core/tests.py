@@ -137,21 +137,21 @@ class PermissoesTest(BaseTeste):
         self.autenticar(self.admin)
         self.assertEqual(self.client.get("/api/os/").data["count"], 2)
 
-    def test_atendente_nao_ve_custo_nem_financeiro(self):
+    def test_atendente_ve_custo_e_financeiro(self):
         self.autenticar(self.admin)
         os_ = self.criar_os()
         r = self.adicionar_item(os_.id, tipo="peca", peca=self.peca.id, quantidade=1)
         self.assertEqual(r.status_code, 201, r.data)
         self.autenticar(self.atendente)
         detail = self.client.get(f"/api/os/{os_.id}/")
-        self.assertIsNone(detail.data["custo"])
-        self.assertIsNone(detail.data["lucro"])
-        self.assertNotIn("custo_unitario", detail.data["itens"][0])
-        self.assertNotIn("custo", self.client.get(f"/api/pecas/{self.peca.id}/").data)
-        self.assertEqual(self.client.get("/api/lancamentos/").status_code, 403)
+        self.assertIsNotNone(detail.data["custo"])
+        self.assertIsNotNone(detail.data["lucro"])
+        self.assertIn("custo_unitario", detail.data["itens"][0])
+        self.assertIn("custo", self.client.get(f"/api/pecas/{self.peca.id}/").data)
+        self.assertEqual(self.client.get("/api/lancamentos/").status_code, 200)
         dashboard = self.client.get("/api/dashboard/").data
         self.assertIn("abertas", dashboard)
-        self.assertNotIn("saldo_mes", dashboard)
+        self.assertIn("saldo_mes", dashboard)
 
     def test_admin_ve_custo(self):
         self.autenticar(self.admin)
@@ -166,13 +166,13 @@ class PermissoesTest(BaseTeste):
         self.autenticar(self.tecnico)
         self.assertEqual(self.client.get(f"/api/os/{os_b.id}/").status_code, 404)
 
-    def test_atendente_nao_altera_custo_da_peca(self):
+    def test_atendente_altera_custo_da_peca(self):
         self.autenticar(self.atendente)
         r = self.client.patch(f"/api/pecas/{self.peca.id}/", {"nome": "Tela nova", "custo": "999"}, format="json")
-        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.status_code, 200, r.data)
         self.peca.refresh_from_db()
         self.assertEqual(self.peca.nome, "Tela nova")
-        self.assertEqual(float(self.peca.custo), 30.0)
+        self.assertEqual(float(self.peca.custo), 999.0)
 
 
 class PagamentoParcialTest(BaseTeste):
@@ -513,10 +513,12 @@ class ConfiguracaoLojaTest(BaseTeste):
         eu = self.client.get("/api/auth/eu/")
         self.assertTrue(eu.data["loja"]["logo"].startswith("/media/logos/"))
 
-    def test_atendente_nao_edita_loja(self):
+    def test_atendente_edita_loja(self):
         self.autenticar(self.atendente)
-        r = self.client.patch("/api/auth/eu/", {"nome": "Invadida"}, format="json")
-        self.assertEqual(r.status_code, 403)
+        r = self.client.patch("/api/auth/eu/", {"nome": "Atualizada"}, format="json")
+        self.assertEqual(r.status_code, 200, r.data)
+        self.loja.refresh_from_db()
+        self.assertEqual(self.loja.nome, "Atualizada")
 
 
 @override_settings(MEDIA_ROOT=MEDIA_TEST)
@@ -786,11 +788,11 @@ class ExportacaoTest(BaseTeste):
         self.assertEqual(float(ws["D2"].value), 100.0)
         self.assertIn("R$", ws["C2"].number_format)
 
-    def test_nao_admin_recebe_403(self):
+    def test_nao_admin_tambem_exporta(self):
         for usuario in (self.atendente, self.tecnico):
             self.autenticar(usuario)
-            self.assertEqual(self.client.get("/api/exportar/clientes/").status_code, 403)
-            self.assertEqual(self.client.get("/api/exportar/pecas/").status_code, 403)
+            self.assertEqual(self.client.get("/api/exportar/clientes/").status_code, 200)
+            self.assertEqual(self.client.get("/api/exportar/pecas/").status_code, 200)
 
     def test_loja_b_nao_ve_dados_da_loja_a(self):
         Cliente.objects.create(loja=self.loja, nome="So da A")
@@ -831,7 +833,7 @@ class SaudeTest(APITestCase):
 
 class MigracaoAparelhoTest(TransactionTestCase):
     migrate_from = [("core", "0003_fotoos_tipo_fotoos_visivel_cliente")]
-    migrate_to = [("core", "0004_aparelho_flexivel")]
+    migrate_to = [("core", "0008_loja_checklist_padrao_criado_and_more")]
 
     def setUp(self):
         self.executor = MigrationExecutor(connection)

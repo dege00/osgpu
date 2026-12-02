@@ -1,6 +1,6 @@
 <script setup>
 import { onMounted, reactive, ref } from 'vue'
-import { api, auth, setSession } from '../api'
+import { api, setSession } from '../api'
 import { urlMidia } from '../utils/midia'
 
 const f = reactive({ nome: '', telefone: '', documento: '', endereco: '', termo_garantia: '' })
@@ -111,7 +111,7 @@ async function exportar(tipo) {
     <button class="btn" :disabled="trocando">{{ trocando ? 'Alterando…' : 'Alterar senha' }}</button>
   </form>
 
-  <section v-if="auth.user?.cargo === 'admin'" class="card">
+  <section class="card">
     <h2>Exportar dados</h2>
     <p class="mudo">Baixe uma planilha Excel (.xlsx) com os dados da sua assistência.</p>
     <div v-if="exportarErro" class="erro" role="alert">{{ exportarErro }}</div>
