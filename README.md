@@ -1,4 +1,4 @@
-﻿# Assistec — base de sistema para assistência técnica
+# Assistec — base de sistema para assistência técnica
 
 Stack: **Django + DRF + PostgreSQL** (API) · **Vue 3 + Vite** (PWA instalável no celular).
 
@@ -81,13 +81,38 @@ O agendamento no cron e a criação do `rclone.conf` estão em [docs/DEPLOY.md](
 
 
 ## Personalização do sistema (painel secreto)
+O dono do SaaS troca a aparência pelo próprio sistema, sem mexer em código: **três cliques rápidos na logo** (menu lateral ou
+tela de login) abrem um painel que pede uma senha. O tema vale para **todas as assistências** (a tela de login aparece antes de
+saber quem é o cliente).
 
-O sistema tem um painel secreto para personalizar logo, cores e tela de login (aberto por três cliques rápidos na logo).
+- **O que dá para mudar:** logo, cor do menu, cor dos botões e links, fundo da tela de login (cor sólida, imagem ou vídeo MP4/WEBM
+  de até 10 MB), posição da caixa de login (9 posições) e a transparência dela. A prévia é ao vivo e só é gravada ao salvar;
+  "Restaurar padrão" volta tudo ao original.
+- **Ativar com Docker (VPS ou teste local):**
+  ```bash
+  docker compose exec backend python manage.py gerar_senha_tema      # pede a senha duas vezes e imprime PAINEL_TEMA_SENHA_HASH=...
+  ```
+  Cole a linha impressa no `.env` da raiz (sem aspas) e recrie o backend: `docker compose up -d --force-recreate backend`.
+  O hash novo **não tem o caractere `$`**, de propósito: o Docker Compose pode tratar `$` como variável e cortar o valor.
+  Hashes antigos (formato do Django, começam com `pbkdf2_sha256$`) continuam funcionando, mas no `.env` precisam ficar entre
+  **aspas simples**; o mais seguro é gerar um novo. Para conferir se o valor chegou inteiro:
+  `docker compose exec backend sh -c 'echo ${#PAINEL_TEMA_SENHA_HASH}'` (o hash novo tem cerca de 130 caracteres).
+- **Ativar sem Docker (desenvolvimento no Windows/Linux):** o `runserver` **não lê** o `.env` da raiz. Dentro de `backend/`, rode
+  `python manage.py gerar_senha_tema --gravar-env`, que grava a linha em `backend/.env.local` (arquivo só de desenvolvimento, fora do
+  git e fora da imagem Docker), depois `python manage.py migrate` e reinicie o `runserver`. Ao subir sem a variável, ele avisa no terminal.
+- **Segurança:** a senha **não existe no código**, só o hash no `.env`, conferida no servidor (limite de 5 tentativas por minuto por
+  IP). Ao acertar, o servidor devolve um token que vale 30 minutos e fica só na memória da página; trocar a senha invalida os
+  tokens já emitidos. Salvar não tem limite de tentativas. Arquivos são conferidos pelo conteúdo real (não pela extensão): logo e
+  imagem só PNG/JPG/WEBP (SVG e GIF são recusados), regravados e reduzidos; vídeo só MP4/WEBM. Valores inválidos viram erro 400
+  (nunca são ignorados em silêncio). Os nomes dos arquivos são aleatórios e os antigos são apagados ao trocar.
+- **Vídeo de fundo:** toca sem som e em repetição, só na tela de login, e não é carregado com "economia de dados" ou "reduzir
+  movimento" ligados (nesses casos aparece a cor de fundo).
+- **Backup:** o tema fica no banco e os arquivos (logo, imagem e vídeo) no volume `media`, e o `backup.sh` já cobre os dois.
+- **Limites conhecidos:** o ícone do app instalado no celular e a cor da barra do app (PWA) vêm de arquivos do build, então o
+  painel não os altera. No celular o menu lateral vira barra inferior sem logo, então use a tela de login para abrir o painel.
+- **Atualizando de uma versão anterior:** a migration `0008` copia o tema que você já tinha salvo para a tabela nova, sem perder
+  cores nem arquivos. Rode `python manage.py migrate` (no Docker isso acontece sozinho na subida da API).
 
-- Gere o hash da senha com `python manage.py gerar_senha_tema` (a senha precisa atender aos validadores do Django). Defina `PAINEL_TEMA_SENHA_HASH` no ambiente com o valor gerado; sem essa variável o painel fica desativado. Trocar o hash invalida imediatamente os tokens já emitidos.
-
-- Docker (VPS/produção): gere com `docker compose exec backend python manage.py gerar_senha_tema`, cole `PAINEL_TEMA_SENHA_HASH=...` no `.env` da raiz (usado pelo compose) e reinicie o backend. O `.env` da raiz não é lido automaticamente pelo `runserver` em desenvolvimento.
-- Sem Docker: `python manage.py gerar_senha_tema --gravar-env` grava a linha em `backend/.env.local` (arquivo só de desenvolvimento, fora do git), e depois `python manage.py migrate` e reinicie o `runserver`. O `runserver` não lê o `.env` da raiz.
 ## Como criar o acesso de um cliente
 Não existe cadastro público: quem cria a loja e o usuário é você, pelo backend. Use o comando `criar_loja`
 (rodando no servidor ou dentro do container):

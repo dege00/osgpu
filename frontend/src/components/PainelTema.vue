@@ -56,6 +56,11 @@ function aplicarPrevia() {
   previa({ ...rascunho, logo: mostrar('logo'), login_imagem: mostrar('login_imagem'), login_video: mostrar('login_video') })
 }
 watch([rascunho, previas, remover], aplicarPrevia, { deep: true })
+watch(erro, async (mensagem) => {
+  if (!mensagem) return
+  await nextTick()
+  raiz.value?.scrollTo?.({ top: 0, behavior: 'smooth' })   // o erro aparece no topo, longe do botão Salvar
+})
 
 async function focarPrimeiro() {
   await nextTick()
@@ -131,7 +136,8 @@ function tratarFalha(r) {
     erro.value = 'Sessão do painel expirada. Entre de novo.'
     return
   }
-  if (r.status === 404) erro.value = mensagem404(r.data)
+  if (r.status === 429) erro.value = 'Muitas tentativas. Aguarde um minuto e tente de novo.'
+  else if (r.status === 404) erro.value = mensagem404(r.data)
   else if (r.status >= 500) erro.value = 'Erro no servidor. Se acabou de atualizar o sistema, rode `python manage.py migrate` e reinicie o backend; veja o log para detalhes.'
   else erro.value = mensagemDeErro(r.data)
 }

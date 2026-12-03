@@ -116,8 +116,11 @@ POSTGRES_PASSWORD=<senha forte do banco>
 PAINEL_TEMA_SENHA_HASH=<opcional: gere com "docker compose exec backend python manage.py gerar_senha_tema">
 ```
 
-Se o Painel Secreto for usado, gere o hash depois do primeiro `docker compose up -d --build`, cole no `.env` e rode
-`docker compose up -d --force-recreate backend`. Sem a variável, o painel fica desativado (é o padrão seguro).
+Se o Painel Secreto (personalização de logo, cores e login) for usado, gere o hash depois do primeiro
+`docker compose up -d --build` com `docker compose exec backend python manage.py gerar_senha_tema`, cole a linha impressa no
+`.env` **sem aspas** e rode `docker compose up -d --force-recreate backend`. O hash novo não contém o caractere `$` (que o
+Docker Compose poderia interpretar como variável). Use uma senha de 12+ caracteres, diferente da de teste. Sem a variável, o
+painel fica desativado (é o padrão seguro).
 
 Proteja o arquivo: `chmod 600 .env`.
 
@@ -128,6 +131,9 @@ cd /opt/assistec
 docker compose up -d --build
 docker compose ps
 ```
+
+O serviço `media-permissoes` roda um instante para acertar o dono do volume de fotos (a API roda como usuário comum) e termina
+sozinho. Ele aparecer como `Exited (0)` em `docker compose ps -a` é normal.
 
 Abra `https://SEU_DOMINIO` (o Caddy emite o certificado automaticamente).
 
@@ -302,6 +308,9 @@ Para sobrescrever **produção** de propósito (recuperação de desastre), use
 ```bash
 ./scripts/restaurar.sh --producao /var/backups/assistec/banco-....sql.gz /var/backups/assistec/media-....tar.gz
 ```
+
+Depois de restaurar a mídia, rode `docker compose up -d` para o serviço `media-permissoes` acertar de novo o dono dos arquivos
+(importante se o backup for de antes da API passar a rodar como usuário comum).
 
 ## 12. Atualizar o sistema
 

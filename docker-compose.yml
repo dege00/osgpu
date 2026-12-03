@@ -22,6 +22,15 @@ services:
       timeout: 3s
       retries: 10
 
+  media-permissoes:
+    image: alpine:3.20
+    # A API roda como usuário comum (uid 10001). Este passo acerta o dono do volume de fotos, inclusive em volumes
+    # criados antes por root, e termina sozinho (é normal ele aparecer como "Exited (0)" em `docker compose ps -a`).
+    command: ["chown", "-R", "10001:10001", "/media"]
+    restart: "no"
+    logging: *logging
+    volumes: [media:/media]
+
   backend:
     build: ./backend
     restart: unless-stopped
@@ -38,6 +47,8 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      media-permissoes:
+        condition: service_completed_successfully
 
   web:
     build: ./frontend
