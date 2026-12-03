@@ -1,6 +1,11 @@
 # HTTPS automático (Let's Encrypt). Defina DOMINIO no .env, por exemplo: DOMINIO=sistema.seudominio.com.br
 # Sem DOMINIO, sobe em https://localhost com certificado local, útil para testar.
+# Acesso por IP/HTTP na porta 80 é sempre redirecionado para HTTPS no domínio.
 {$DOMINIO:localhost} {
 	encode gzip
 	reverse_proxy web:80
+}
+
+:80 {
+	redir https://{$DOMINIO:localhost}{uri} permanent
 }

@@ -15,11 +15,13 @@ export default defineConfig(({ command, mode }) => {
       VitePWA({
         registerType: 'autoUpdate',
         manifest: {
-          name: 'Assistec', short_name: 'Assistec', lang: 'pt-BR',
+          name: 'OS GPU', short_name: 'OS GPU', lang: 'pt-BR',
           description: 'Gestão para assistência técnica',
           theme_color: '#13201C', background_color: '#F3F4EF', display: 'standalone', start_url: '/',
           icons: [
-            { src: 'icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any maskable' },
+            { src: 'icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+            { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+            { src: 'icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
           ],
         },
         workbox: { navigateFallbackDenylist: [/^\/api/, /^\/media/, /^\/admin/] },

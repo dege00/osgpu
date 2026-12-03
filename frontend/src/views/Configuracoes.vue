@@ -83,7 +83,7 @@ async function exportar(tipo) {
   <div v-if="erro" class="erro" role="alert">{{ erro }}</div>
   <div v-if="msg" class="card" role="status">{{ msg }}</div>
 
-  <form class="card" @submit.prevent="salvar">
+  <form v-if="auth.user?.cargo === 'admin'" class="card" @submit.prevent="salvar">
     <h2>Dados que aparecem na OS e no PDF</h2>
     <label>Nome da assistência<input v-model="f.nome" required /></label>
     <div class="linha2">

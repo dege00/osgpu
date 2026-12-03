@@ -9,8 +9,9 @@ const logado = computed(() => auth.access && !route.meta.publico)
 const abas = computed(() => [
   { to: '/', t: 'Início' }, { to: '/os', t: 'Ordens' }, { to: '/clientes', t: 'Clientes' }, { to: '/estoque', t: 'Estoque' },
   ...(auth.user?.cargo === 'admin' ? [
-    { to: '/financeiro', t: 'Financeiro' }, { to: '/usuarios', t: 'Usuários' }, { to: '/configuracoes', t: 'Ajustes' },
+    { to: '/financeiro', t: 'Financeiro' }, { to: '/usuarios', t: 'Usuários' },
   ] : []),
+  { to: '/configuracoes', t: 'Ajustes' },
 ])
 </script>
 <template>

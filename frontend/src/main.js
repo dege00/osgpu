@@ -17,7 +17,7 @@ const routes = [
   { path: '/estoque', component: () => import('./views/Estoque.vue') },
   { path: '/financeiro', component: () => import('./views/Financeiro.vue'), meta: { admin: true } },
   { path: '/usuarios', component: () => import('./views/Usuarios.vue'), meta: { admin: true } },
-  { path: '/configuracoes', component: () => import('./views/Configuracoes.vue'), meta: { admin: true } },
+  { path: '/configuracoes', component: () => import('./views/Configuracoes.vue') },
   { path: '/:pathMatch(.*)*', redirect: '/' },
 ]
 const router = createRouter({ history: createWebHistory(), routes })
