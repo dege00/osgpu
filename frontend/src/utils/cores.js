@@ -23,6 +23,27 @@ export function escurecerAteContraste(cor, fundo = '#FFFFFF', minimo = 4.5) {
   return '#000000'
 }
 
+/** Clareia a cor só o necessário para ela ser legível como texto sobre `fundo`. */
+export function clarearAteContraste(cor, fundo = '#0E1311', minimo = 4.5) {
+  for (let t = 0; t <= 1; t += 0.02) {
+    const c = misturar(cor, '#FFFFFF', t)
+    if (contraste(c, fundo) >= minimo) return c
+  }
+  return '#FFFFFF'
+}
+
+const TONS_CLAROS = { 50: 0.92, 100: 0.84, 200: 0.68, 300: 0.48, 400: 0.24 }
+const TONS_ESCUROS = { 600: 0.12, 700: 0.26, 800: 0.4, 900: 0.54, 950: 0.68 }
+
+/** Escala 50–950 derivada de uma cor, com a própria cor no tom 500 (usada pelo PrimeVue). */
+export function paletaCor(cor) {
+  const base = hexValido(cor) ? cor : PADRAO_TEMA.cor_destaque
+  const paleta = { 500: base }
+  for (const [tom, t] of Object.entries(TONS_CLAROS)) paleta[tom] = misturar(base, '#FFFFFF', t)
+  for (const [tom, t] of Object.entries(TONS_ESCUROS)) paleta[tom] = misturar(base, '#000000', t)
+  return paleta
+}
+
 export const PADRAO_TEMA = {
   logo: '', cor_menu: '#13201C', cor_destaque: '#1F6F54', login_fundo_tipo: 'cor', login_cor: '#F3F4EF',
   login_imagem: '', login_video: '', caixa_vertical: 'meio', caixa_horizontal: 'centro', caixa_opacidade: 100,

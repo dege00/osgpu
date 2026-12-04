@@ -1,9 +1,17 @@
 // Tema global do sistema (logo, cores e tela de login). Leitura pública; escrita só pelo painel com senha.
 import { reactive } from 'vue'
-import { hexValido, PADRAO_TEMA, VARIAVEIS, variaveisDoTema } from '../utils/cores'
+import {
+  clarearAteContraste, escurecerAteContraste, hexValido, melhorTexto, misturar, PADRAO_TEMA, paletaCor,
+  VARIAVEIS, variaveisDoTema,
+} from '../utils/cores'
 
 const CHAVE_CACHE = 'tema_cache'
 const CAMPOS_COR = ['cor_menu', 'cor_destaque', 'login_cor']
+const VARIAVEIS_MENU = VARIAVEIS.filter((v) => v.startsWith('--menu-'))
+const ACENTO_CLARO = PADRAO_TEMA.cor_destaque
+const ACENTO_ESCURO = '#3DBE8F'
+const FUNDO_CLARO = '#FFFFFF'
+const FUNDO_ESCURO = '#0E1311'
 
 export const tema = reactive({ ...PADRAO_TEMA })   // estado vivo (inclui a prévia do painel)
 export const painel = reactive({ aberto: false })
@@ -21,12 +29,50 @@ function limpar(dados) {
   return t
 }
 
+function acentoEscuro(cor) {
+  return cor === ACENTO_CLARO ? ACENTO_ESCURO : clarearAteContraste(cor, FUNDO_ESCURO, 4.5)
+}
+
+function sombra(cor, t) {
+  const alvo = melhorTexto(cor) === '#FFFFFF' ? '#000000' : '#FFFFFF'
+  return misturar(cor, alvo, t)
+}
+
+function injetarEstilo(id, css) {
+  let el = document.getElementById(id)
+  if (!el) { el = document.createElement('style'); el.id = id; document.head.appendChild(el) }
+  el.textContent = css
+}
+
+function estilosAcento(cor) {
+  const claro = hexValido(cor) ? cor : ACENTO_CLARO
+  const escuro = acentoEscuro(claro)
+  const textoClaro = escurecerAteContraste(claro, FUNDO_CLARO, 4.5)
+  const textoEscuro = clarearAteContraste(escuro, FUNDO_ESCURO, 4.5)
+  return `html:root{--acento:${claro};--acento-fg:${melhorTexto(claro)};--acento-texto:${textoClaro}}\n`
+    + `html.app-dark{--acento:${escuro};--acento-fg:${melhorTexto(escuro)};--acento-texto:${textoEscuro}}`
+}
+
+function estilosPrimaria(cor) {
+  const claro = hexValido(cor) ? cor : ACENTO_CLARO
+  const escuro = acentoEscuro(claro)
+  const vars = (paleta) => Object.entries(paleta).map(([tom, valor]) => `--p-primary-${tom}:${valor};`).join('')
+  const bloco = (paleta, acento) => `${vars(paleta)}--p-primary-color:${acento};`
+    + `--p-primary-contrast-color:${melhorTexto(acento)};`
+    + `--p-primary-hover-color:${sombra(acento, 0.14)};`
+    + `--p-primary-active-color:${sombra(acento, 0.26)};`
+  return `html:root{${bloco(paletaCor(claro), claro)}}\nhtml.app-dark{${bloco(paletaCor(escuro), escuro)}}`
+}
+
 export function aplicarTema() {
   const raiz = document.documentElement.style
   const padrao = tema.cor_menu === PADRAO_TEMA.cor_menu && tema.cor_destaque === PADRAO_TEMA.cor_destaque
-  if (padrao) VARIAVEIS.forEach((v) => raiz.removeProperty(v))   // sem tema: valem os padrões do style.css
-  else Object.entries(variaveisDoTema(tema)).forEach(([k, v]) => raiz.setProperty(k, v))
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', tema.cor_menu)
+  const derivadas = variaveisDoTema(tema)
+  if (padrao) VARIAVEIS_MENU.forEach((v) => raiz.removeProperty(v))   // sem tema: valem os padrões do style.css
+  else VARIAVEIS_MENU.forEach((v) => raiz.setProperty(v, derivadas[v]))
+  ;['--acento', '--acento-fg', '--acento-texto'].forEach((v) => raiz.removeProperty(v))
+  injetarEstilo('tema-acento', estilosAcento(tema.cor_destaque))
+  injetarEstilo('tema-primaria', estilosPrimaria(tema.cor_destaque))
 }
 
 function definirSalvo(dados) {
