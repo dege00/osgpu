@@ -5,6 +5,7 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
 
 from .fields import RelativeImageField
+from .funcoes import validar_funcoes
 from .imagens import MAX_IMAGEM_BYTES, erro_imagem, reduzir_imagem, validar_imagem
 from .permissoes import ordens_visiveis
 from .models import Cliente, FotoOS, HistoricoStatus, ItemChecklist, ItemOS, Lancamento, Loja, OrdemServico, Peca, Servico, Usuario
@@ -48,10 +49,19 @@ class LojaSerializer(serializers.ModelSerializer):
 class UsuarioSerializer(serializers.ModelSerializer):
     loja = LojaSerializer(read_only=True)
     senha = serializers.CharField(write_only=True, required=False, min_length=6)
+    funcoes = serializers.JSONField(required=False)
+    permissoes = serializers.ListField(source="funcoes_efetivas", read_only=True)
 
     class Meta:
         model = Usuario
-        fields = ["id", "username", "first_name", "email", "cargo", "telefone", "loja", "senha", "is_active"]
+        fields = ["id", "username", "first_name", "email", "cargo", "telefone", "loja", "senha", "is_active",
+                  "funcoes", "permissoes"]
+
+    def validate_funcoes(self, valor):
+        try:
+            return validar_funcoes(valor)
+        except ValueError as e:
+            raise serializers.ValidationError(str(e)) from None
 
     def validate(self, data):
         request = self.context.get("request")

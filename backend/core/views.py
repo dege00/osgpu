@@ -21,6 +21,7 @@ from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
 from .estoque import baixar_estoque, baixar_itens, devolver_estoque, devolver_itens
 from .exportacao import exportar_clientes, exportar_pecas, resposta_xlsx
+from .funcoes import GRUPOS, MODELOS
 from .imagens import processar_assinatura
 from .models import Cliente, FotoOS, ItemChecklist, ItemOS, Lancamento, Loja, OrdemServico, Peca, Servico, Usuario
 from .permissoes import ordens_visiveis
@@ -480,6 +481,16 @@ class Eu(APIView):
         s.is_valid(raise_exception=True)
         s.save()
         return Response(UsuarioSerializer(request.user, context={"request": request}).data)
+
+
+@api_view(["GET"])
+@permission_classes([SoAdmin])
+def catalogo_funcoes(request):
+    """Lista das caixinhas da tela de usuários, agrupadas, e os modelos prontos (técnico, atendente)."""
+    return Response({
+        "grupos": [{"nome": nome, "funcoes": [{"chave": c, "rotulo": r} for c, r in itens]} for nome, itens in GRUPOS],
+        "modelos": MODELOS,
+    })
 
 
 @api_view(["GET"])

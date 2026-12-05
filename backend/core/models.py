@@ -70,10 +70,23 @@ class Usuario(AbstractUser):
     loja = models.ForeignKey(Loja, null=True, blank=True, on_delete=models.CASCADE, related_name="usuarios")
     cargo = models.CharField(max_length=12, choices=Cargo.choices, default=Cargo.ADMIN)
     telefone = models.CharField(max_length=20, blank=True)
+    # Funções liberadas para o usuário (chaves de core/funcoes.py). O cargo é só um rótulo,
+    # exceto "admin", que tem todas as funções e é o único que gerencia usuários.
+    funcoes = models.JSONField(default=list, blank=True)
 
     @property
     def eh_admin(self):
         return self.cargo == self.Cargo.ADMIN or self.is_superuser
+
+    @property
+    def funcoes_efetivas(self):
+        from .funcoes import TODAS
+        if self.eh_admin:
+            return list(TODAS)
+        return [f for f in TODAS if f in set(self.funcoes or [])]
+
+    def pode(self, funcao):
+        return self.eh_admin or funcao in (self.funcoes or [])
 
 
 class PorLoja(models.Model):
