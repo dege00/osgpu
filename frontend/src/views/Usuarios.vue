@@ -142,7 +142,8 @@ function resumoAcesso(u) {
       <div>
         <strong>{{ u.first_name || u.username }}</strong>
         <span v-if="u.id === auth.user?.id" class="badge">você</span>
-        <span v-if="!u.is_active" class="badge cancelado">desativado</span><br />
+        <span v-if="u.bloqueado_por_senha" class="badge cancelado" title="Errou a senha muitas vezes. Toque em Ativar para liberar.">bloqueado (senha errada)</span>
+        <span v-else-if="!u.is_active" class="badge cancelado">desativado</span><br />
         <span class="mudo">{{ u.username }} · {{ CARGO[u.cargo] }} · {{ resumoAcesso(u) }}{{ u.telefone ? ' · ' + u.telefone : '' }}</span>
       </div>
       <div class="acoes">

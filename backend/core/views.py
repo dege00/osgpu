@@ -11,7 +11,7 @@ from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import permissions, status, viewsets
 from rest_framework.decorators import action, api_view, permission_classes, throttle_classes
-from rest_framework.exceptions import PermissionDenied, ValidationError
+from rest_framework.exceptions import AuthenticationFailed, PermissionDenied, ValidationError
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
@@ -30,6 +30,7 @@ from .serializers import (ClienteSerializer, FotoSerializer, ItemChecklistSerial
                           LancamentoSerializer, LojaSerializer, OSListaSerializer, OSSerializer, PecaSerializer,
                           ServicoSerializer, UsuarioSerializer)
 from .sessoes import invalidar_tokens
+from . import tentativas
 
 FORMAS_PAGAMENTO = {"dinheiro", "pix", "debito", "credito", "outro"}
 CHECKLIST_PADRAO = {
@@ -450,6 +451,8 @@ class UsuarioViewSet(viewsets.ModelViewSet):
         usuario = serializer.save()
         if ativo_antes and not usuario.is_active:
             invalidar_tokens(usuario)
+        if not ativo_antes and usuario.is_active:   # reativar também libera quem foi bloqueado por senha errada
+            tentativas.zerar(usuario)
 
     def perform_destroy(self, inst):
         if inst.pk == self.request.user.pk:
@@ -458,8 +461,25 @@ class UsuarioViewSet(viewsets.ModelViewSet):
 
 
 class Login(TokenObtainPairView):
-    """Login com limite de tentativas por IP (o cadastro público não existe mais)."""
+    """Login com limite por IP (throttle "auth") e bloqueio por usuário após senhas erradas (core/tentativas.py)."""
     throttle_scope = "auth"
+
+    def post(self, request, *args, **kwargs):
+        username = str(request.data.get("username") or "")
+        impedido = tentativas.impedimento(username)
+        if impedido:
+            return Response({"detail": impedido[1]}, status=impedido[0])
+        try:
+            resposta = super().post(request, *args, **kwargs)
+        except AuthenticationFailed:
+            falha = tentativas.registrar_falha(username)
+            if falha:
+                return Response({"detail": falha[1]}, status=falha[0])
+            raise
+        usuario = Usuario.objects.filter(username=username).first()
+        if usuario:
+            tentativas.zerar(usuario)
+        return resposta
 
 
 class Refresh(TokenRefreshView):

@@ -68,11 +68,16 @@ class UsuarioSerializer(serializers.ModelSerializer):
     senha = serializers.CharField(write_only=True, required=False, min_length=6)
     funcoes = serializers.JSONField(required=False)
     permissoes = serializers.ListField(source="funcoes_efetivas", read_only=True)
+    bloqueado_por_senha = serializers.SerializerMethodField()
 
     class Meta:
         model = Usuario
         fields = ["id", "username", "first_name", "email", "cargo", "telefone", "loja", "senha", "is_active",
-                  "funcoes", "permissoes"]
+                  "funcoes", "permissoes", "bloqueado_por_senha"]
+
+    def get_bloqueado_por_senha(self, u):
+        from .tentativas import LIMITE
+        return not u.is_active and u.login_falhas >= LIMITE
 
     def validate_funcoes(self, valor):
         try:

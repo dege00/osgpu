@@ -3,6 +3,7 @@ import os
 import shutil
 import tempfile
 import zipfile
+from datetime import timedelta
 from io import BytesIO, StringIO
 
 from django.core.cache import cache
@@ -12,6 +13,7 @@ from django.core.management.base import CommandError
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
 from django.test import TransactionTestCase, override_settings
+from django.utils import timezone
 from PIL import Image
 from openpyxl import load_workbook
 from rest_framework.test import APITestCase
@@ -646,12 +648,86 @@ class LoginThrottleTest(BaseTeste):
         cache.clear()
         super().tearDown()
 
-    def test_decima_primeira_tentativa_errada_bloqueia(self):
-        for i in range(10):
-            r = self.client.post("/api/auth/login/", {"username": "admin", "password": "errada"}, format="json")
+    def test_decima_primeira_tentativa_errada_bloqueia_o_ip(self):
+        for i in range(10):  # usuário inexistente: só o limite por IP vale
+            r = self.client.post("/api/auth/login/", {"username": "ninguem", "password": "errada"}, format="json")
             self.assertEqual(r.status_code, 401, i)
-        r = self.client.post("/api/auth/login/", {"username": "admin", "password": "errada"}, format="json")
+        r = self.client.post("/api/auth/login/", {"username": "ninguem", "password": "errada"}, format="json")
         self.assertEqual(r.status_code, 429)
+
+
+class BloqueioPorUsuarioTest(BaseTeste):
+    def setUp(self):
+        super().setUp()
+        cache.clear()
+
+    def tearDown(self):
+        cache.clear()
+        super().tearDown()
+
+    def tentar(self, senha="errada", usuario="admin"):
+        cache.clear()  # isola do limite por IP, que é testado à parte
+        return self.client.post("/api/auth/login/", {"username": usuario, "password": senha}, format="json")
+
+    def errar(self, vezes):
+        for i in range(vezes):
+            r = self.tentar()
+        return r
+
+    def fim_da_espera(self):
+        Usuario.objects.filter(pk=self.admin.pk).update(login_bloqueado_ate=timezone.now() - timedelta(seconds=1))
+
+    def test_quatro_erros_esperam_10_minutos(self):
+        r = self.errar(3)
+        self.assertEqual(r.status_code, 401)
+        self.assertIn("Resta 1 tentativa", r.data["detail"])
+        r = self.tentar()
+        self.assertEqual(r.status_code, 429)
+        self.assertIn("10 minutos", r.data["detail"])
+        r = self.tentar("SenhaForte123")  # nem a senha certa entra durante a espera
+        self.assertEqual(r.status_code, 429)
+        self.admin.refresh_from_db()
+        self.assertEqual(self.admin.login_falhas, 4)
+
+    def test_mais_quatro_esperam_30_minutos_e_mais_quatro_bloqueiam(self):
+        self.errar(4)
+        self.fim_da_espera()
+        r = self.errar(4)
+        self.assertEqual(r.status_code, 429)
+        self.assertIn("30 minutos", r.data["detail"])
+        self.fim_da_espera()
+        r = self.errar(4)
+        self.assertEqual(r.status_code, 403)
+        self.admin.refresh_from_db()
+        self.assertFalse(self.admin.is_active)
+        r = self.tentar("SenhaForte123")
+        self.assertEqual(r.status_code, 403)
+        self.assertIn("administrador", r.data["detail"])
+
+    def test_login_certo_zera_a_contagem(self):
+        self.errar(3)
+        self.assertEqual(self.tentar("SenhaForte123").status_code, 200)
+        self.admin.refresh_from_db()
+        self.assertEqual(self.admin.login_falhas, 0)
+        self.assertEqual(self.errar(3).status_code, 401)
+
+    def test_admin_reativando_libera_o_usuario(self):
+        Usuario.objects.filter(pk=self.atendente.pk).update(login_falhas=12, is_active=False)
+        self.autenticar(self.admin)
+        lista = self.client.get("/api/usuarios/").data
+        lista = lista.get("results", lista)
+        self.assertTrue(next(u for u in lista if u["id"] == self.atendente.pk)["bloqueado_por_senha"])
+        r = self.client.patch(f"/api/usuarios/{self.atendente.pk}/", {"is_active": True}, format="json")
+        self.assertEqual(r.status_code, 200, r.data)
+        self.client.force_authenticate(user=None)
+        self.assertEqual(self.tentar("SenhaForte123", "atendente").status_code, 200)
+
+    def test_comando_desbloquear_usuario(self):
+        Usuario.objects.filter(pk=self.admin.pk).update(login_falhas=12, is_active=False)
+        call_command("desbloquear_usuario", usuario="ADMIN", stdout=StringIO())
+        self.admin.refresh_from_db()
+        self.assertTrue(self.admin.is_active)
+        self.assertEqual(self.admin.login_falhas, 0)
 
     def test_refresh_tem_limite_proprio_mais_folgado(self):
         login = self.client.post("/api/auth/login/", {"username": "admin", "password": "SenhaForte123"}, format="json")
