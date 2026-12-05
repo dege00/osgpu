@@ -22,7 +22,7 @@ const usarVideo = computed(() => !evitarVideo && !videoFalhou.value)
 
 // Toca sozinho, sem botão e em loop. O atributo "muted" do Vue nem sempre vale para a regra de autoplay do navegador,
 // então o código silencia o vídeo e chama play(). Se o navegador ainda bloquear, tenta de novo no primeiro toque.
-const video = ref(null)
+const video = ref(null), tocando = ref(false)
 const EVENTOS = ['pointerdown', 'touchstart', 'keydown']
 function tocar() {
   const v = video.value
@@ -56,10 +56,10 @@ async function entrar() {
   <div class="lg-pagina">
     <div class="lg-cartao">
       <section class="lg-visual">
-        <video v-if="usarVideo" ref="video" class="lg-midia" :src="urlVideo" :poster="poster" autoplay muted loop playsinline
-          webkit-playsinline preload="auto" disablepictureinpicture disableremoteplayback tabindex="-1"
-          aria-hidden="true" @loadeddata="tocar" @error="videoFalhou = true"></video>
-        <img v-else class="lg-midia" :src="poster" alt="" />
+        <img class="lg-midia" :src="poster" alt="" />
+        <video v-if="usarVideo" ref="video" class="lg-midia lg-video" :class="{ 'lg-visivel': tocando }" :src="urlVideo" autoplay muted loop
+          playsinline webkit-playsinline preload="auto" disablepictureinpicture disableremoteplayback tabindex="-1"
+          aria-hidden="true" @playing="tocando = true" @loadeddata="tocar" @error="videoFalhou = true"></video>
         <div class="lg-veu"></div>
         <img class="lg-logo" src="/logo-dukon.png" alt="Dukon" />
         <p class="lg-nome"><span>System</span>OSDukon</p>
@@ -97,9 +97,13 @@ async function entrar() {
 }
 .lg-visual { position: relative; overflow: hidden; border-radius: 26px 0 0 26px; background: #000 }
 .lg-midia { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none }
+/* O vídeo fica invisível até começar a tocar: se o aparelho bloquear o autoplay (ex.: iPhone no modo de economia de bateria),
+   o usuário vê só a imagem parada e nunca o botão de play do navegador. */
+.lg-video { opacity: 0; transition: opacity .6s ease }
+.lg-video.lg-visivel { opacity: 1 }
 /* Nunca mostrar botão de play nem controles do navegador sobre o vídeo (iPhone, Android e computador). */
 .lg-midia::-webkit-media-controls, .lg-midia::-webkit-media-controls-start-playback-button,
-.lg-midia::-webkit-media-controls-panel, .lg-midia::-webkit-media-controls-overlay-play-button { display: none !important; -webkit-appearance: none; opacity: 0 }
+.lg-midia::-webkit-media-controls-panel, .lg-midia::-webkit-media-controls-overlay-play-button { display: none !important; -webkit-appearance: none }
 .lg-veu { position: absolute; inset: 0; background: linear-gradient(to top, rgb(0 0 0 / .7), transparent 50%), linear-gradient(to bottom, rgb(0 0 0 / .4), transparent 28%) }
 .lg-logo { position: absolute; top: 1.5rem; left: 1.75rem; height: 40px; width: auto }
 .lg-nome { position: absolute; left: 1.75rem; bottom: 1.75rem; margin: 0; color: #fff; font: 700 clamp(1.7rem, 3.4vw, 2.7rem)/1.05 var(--font-titulo); letter-spacing: -.02em }
