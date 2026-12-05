@@ -1,4 +1,4 @@
-﻿# Assistec — base de sistema para assistência técnica
+# Assistec — base de sistema para assistência técnica
 
 Stack: **Django + DRF + PostgreSQL** (API) · **Vue 3 + Vite** (PWA instalável no celular).
 
