@@ -15,13 +15,12 @@ let token = ''                        // só em memória: some ao fechar o paine
 let focoAnterior = null
 
 const rascunho = reactive({})
-const arquivos = reactive({ logo: null, login_imagem: null, login_video: null })
-const remover = reactive({ logo: false, login_imagem: false, login_video: false })
-const previas = reactive({ logo: '', login_imagem: '', login_video: '' })
+const arquivos = reactive({ logo: null })
+const remover = reactive({ logo: false })
+const previas = reactive({ logo: '' })
 
-const VERTICAIS = [['topo', 'Topo'], ['meio', 'Meio'], ['base', 'Base']]
-const HORIZONTAIS = [['esquerda', 'esquerda'], ['centro', 'centro'], ['direita', 'direita']]
-const CAMPOS_ENVIO = ['cor_menu', 'cor_destaque', 'login_fundo_tipo', 'login_cor', 'caixa_vertical', 'caixa_horizontal', 'caixa_opacidade']
+// A tela de login tem visual fixo (vídeo da Dukon); o painel só muda o logo e as cores do sistema.
+const CAMPOS_ENVIO = ['cor_menu', 'cor_destaque']
 
 const avisos = computed(() => {
   const a = []
@@ -53,7 +52,7 @@ function aplicarPrevia() {
   if (etapa.value !== 'editor') return
   const base = estadoSalvo()
   const mostrar = (campo) => (remover[campo] ? '' : previas[campo] || base[campo])
-  previa({ ...rascunho, logo: mostrar('logo'), login_imagem: mostrar('login_imagem'), login_video: mostrar('login_video') })
+  previa({ ...rascunho, logo: mostrar('logo') })
 }
 watch([rascunho, previas, remover], aplicarPrevia, { deep: true })
 
@@ -116,15 +115,6 @@ function escolher(campo, evento) {
   remover[campo] = false
 }
 
-function faltaArquivo() {
-  const base = estadoSalvo()
-  for (const [tipo, campo] of [['imagem', 'login_imagem'], ['video', 'login_video']]) {
-    if (rascunho.login_fundo_tipo === tipo && !arquivos[campo] && (!base[campo] || remover[campo]))
-      return `Escolha ${tipo === 'imagem' ? 'uma imagem' : 'um vídeo'} para usar como fundo.`
-  }
-  return ''
-}
-
 function tratarFalha(r) {
   if (r.status === 403 && /Sess/.test(r.data?.detail || '')) {
     reiniciar()
@@ -137,8 +127,7 @@ function tratarFalha(r) {
 }
 
 async function salvar() {
-  erro.value = faltaArquivo()
-  if (erro.value) return
+  erro.value = ''
   const f = new FormData()
   CAMPOS_ENVIO.forEach((c) => f.append(c, rascunho[c]))
   Object.entries(arquivos).forEach(([c, a]) => a && f.append(c, a))
@@ -152,7 +141,7 @@ async function salvar() {
 }
 
 async function restaurar() {
-  if (!confirm('Voltar o logo, as cores e a tela de login ao padrão?')) return
+  if (!confirm('Voltar o logo e as cores ao padrão?')) return
   ocupado.value = true
   const r = await restaurarTema(token)
   ocupado.value = false
@@ -200,43 +189,6 @@ onBeforeUnmount(limparPrevias)
             </div>
           </fieldset>
 
-          <fieldset>
-            <legend>Fundo da tela de login</legend>
-            <div class="tema-abas" role="radiogroup" aria-label="Tipo de fundo">
-              <label v-for="[valor, nome] in [['cor', 'Cor sólida'], ['imagem', 'Imagem'], ['video', 'Vídeo']]" :key="valor" class="tema-opcao">
-                <input v-model="rascunho.login_fundo_tipo" type="radio" name="fundo" :value="valor" /> {{ nome }}
-              </label>
-            </div>
-            <label v-if="rascunho.login_fundo_tipo === 'cor'">Cor do fundo<input v-model="rascunho.login_cor" type="color" /></label>
-            <template v-else-if="rascunho.login_fundo_tipo === 'imagem'">
-              <label>Papel de parede (PNG, JPG ou WEBP, até {{ TAMANHO_MAX.login_imagem }} MB)
-                <input type="file" accept="image/png,image/jpeg,image/webp" @change="escolher('login_imagem', $event)" /></label>
-              <label class="tema-opcao"><input v-model="remover.login_imagem" type="checkbox" /> Remover a imagem salva</label>
-            </template>
-            <template v-else>
-              <label>Vídeo (MP4 ou WEBM, até {{ TAMANHO_MAX.login_video }} MB)
-                <input type="file" accept="video/mp4,video/webm" @change="escolher('login_video', $event)" /></label>
-              <p class="mudo">Toca sem som e em repetição. É desligado em modo de economia de dados e para quem prefere menos animação.</p>
-              <label class="tema-opcao"><input v-model="remover.login_video" type="checkbox" /> Remover o vídeo salvo</label>
-            </template>
-          </fieldset>
-
-          <fieldset>
-            <legend>Posição da caixa de login</legend>
-            <div class="tema-posicoes" role="radiogroup" aria-label="Posição da caixa de login">
-              <template v-for="[v, nomeV] in VERTICAIS" :key="v">
-                <button v-for="[h, nomeH] in HORIZONTAIS" :key="v + h" type="button" role="radio"
-                  :aria-checked="rascunho.caixa_vertical === v && rascunho.caixa_horizontal === h"
-                  :aria-label="`${nomeV} ${nomeH}`" class="tema-posicao"
-                  :class="{ ativa: rascunho.caixa_vertical === v && rascunho.caixa_horizontal === h }"
-                  @click="rascunho.caixa_vertical = v; rascunho.caixa_horizontal = h"></button>
-              </template>
-            </div>
-            <p class="mudo">Em telas pequenas a caixa fica sempre no centro.</p>
-            <label>Transparência da caixa: {{ rascunho.caixa_opacidade }}%
-              <input v-model.number="rascunho.caixa_opacidade" type="range" min="60" max="100" step="5" /></label>
-          </fieldset>
-
           <div class="acoes">
             <button class="btn" :disabled="ocupado">{{ ocupado ? 'Salvando…' : 'Salvar' }}</button>
             <button type="button" class="btn sec" :disabled="ocupado" @click="fechar()">Cancelar</button>
@@ -254,13 +206,8 @@ onBeforeUnmount(limparPrevias)
 .tema-painel fieldset { border: 1px solid var(--linha); border-radius: 10px; margin: 0 0 1rem; padding: .75rem 1rem }
 .tema-painel legend { font: 700 .95rem var(--font-titulo); padding: 0 .4rem }
 .tema-painel input[type=color] { height: 2.5rem; padding: .15rem; cursor: pointer }
-.tema-painel input[type=range] { padding: 0 }
 .tema-opcao { display: flex; align-items: center; gap: .5rem; font-weight: 400; margin-bottom: .5rem }
 .tema-opcao input { width: auto; margin: 0 }
-.tema-abas { display: flex; gap: 1rem; flex-wrap: wrap; margin-bottom: .5rem }
 .tema-logo-previa { display: block; width: 64px; height: 64px; object-fit: contain; border: 1px solid var(--linha); border-radius: 8px; margin-bottom: .5rem; background: repeating-conic-gradient(#eee 0 25%, #fff 0 50%) 0 0 / 12px 12px }
-.tema-posicoes { display: grid; grid-template-columns: repeat(3, 1fr); gap: .35rem; width: 168px; padding: .5rem; border: 1px solid var(--linha); border-radius: 8px; background: #F3F4EF; margin-bottom: .5rem }
-.tema-posicao { height: 36px; border-radius: 6px; border: 1px solid #B9BFB3; background: #fff; cursor: pointer; padding: 0 }
-.tema-posicao.ativa { background: var(--acento-texto); border-color: var(--acento-texto) }
 .tema-aviso { background: #FFF4D6; color: #5B4300; border: 1px solid #E8CC7A; padding: .5rem .75rem; border-radius: 8px; margin-bottom: .75rem; font-size: .9rem }
 </style>

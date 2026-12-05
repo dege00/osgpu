@@ -23,10 +23,7 @@ export function escurecerAteContraste(cor, fundo = '#FFFFFF', minimo = 4.5) {
   return '#000000'
 }
 
-export const PADRAO_TEMA = {
-  logo: '', cor_menu: '#13201C', cor_destaque: '#1F6F54', login_fundo_tipo: 'cor', login_cor: '#F3F4EF',
-  login_imagem: '', login_video: '', caixa_vertical: 'meio', caixa_horizontal: 'centro', caixa_opacidade: 100,
-}
+export const PADRAO_TEMA = { logo: '', cor_menu: '#13201C', cor_destaque: '#1F6F54' }
 
 export const VARIAVEIS = ['--menu-bg', '--menu-fg', '--menu-fg-mudo', '--menu-linha', '--menu-ativo-bg', '--menu-barra',
   '--acento', '--acento-fg', '--acento-texto']

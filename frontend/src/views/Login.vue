@@ -1,24 +1,20 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { Eye, EyeOff } from 'lucide-vue-next'
 import { api, setSession } from '../api'
-import { tema, urlTema } from '../composables/useTema'
 const router = useRouter()
 const erro = ref(''), carregando = ref(false), verSenha = ref(false)
 const f = reactive({ username: '', senha: '' })
 
-// Vídeo do login: o da Dukon (versão leve no celular). Se o painel de tema tiver um vídeo próprio, ele tem prioridade.
+// Vídeo do login: sempre o da Dukon (versão leve no celular). Não é personalizável pelo painel de tema.
 // Com "economia de dados" ou "menos animação", mostra só a imagem parada.
 const evitarVideo = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || navigator.connection?.saveData === true
 const celular = window.matchMedia?.('(max-width: 767px)').matches
 const videoFalhou = ref(false)
 const poster = '/login-dukon-poster.jpg'
-const urlVideo = computed(() => {
-  const proprio = tema.login_fundo_tipo === 'video' ? urlTema(tema.login_video) : ''
-  return proprio || (celular ? '/login-dukon-leve.mp4' : '/login-dukon.mp4')
-})
-const usarVideo = computed(() => !evitarVideo && !videoFalhou.value)
+const urlVideo = celular ? '/login-dukon-leve.mp4' : '/login-dukon.mp4'
+const usarVideo = () => !evitarVideo && !videoFalhou.value
 
 // Toca sozinho, sem botão e em loop. O atributo "muted" do Vue nem sempre vale para a regra de autoplay do navegador,
 // então o código silencia o vídeo e chama play(). Se o navegador ainda bloquear, tenta de novo no primeiro toque.
@@ -57,7 +53,7 @@ async function entrar() {
     <div class="lg-cartao">
       <section class="lg-visual">
         <img class="lg-midia" :src="poster" alt="" />
-        <video v-if="usarVideo" ref="video" class="lg-midia lg-video" :class="{ 'lg-visivel': tocando }" :src="urlVideo" autoplay muted loop
+        <video v-if="usarVideo()" ref="video" class="lg-midia lg-video" :class="{ 'lg-visivel': tocando }" :src="urlVideo" autoplay muted loop
           playsinline webkit-playsinline preload="auto" disablepictureinpicture disableremoteplayback tabindex="-1"
           aria-hidden="true" @playing="tocando = true" @loadeddata="tocar" @error="videoFalhou = true"></video>
         <div class="lg-veu"></div>
@@ -70,14 +66,13 @@ async function entrar() {
         <p class="lg-sub">Acesse o painel da sua assistência.</p>
         <div v-if="erro" class="erro" role="alert">{{ erro }}</div>
         <label>Usuário<input v-model="f.username" autocomplete="username" required /></label>
-        <label>Senha
-          <div class="lg-senha">
-            <input v-model="f.senha" :type="verSenha ? 'text' : 'password'" autocomplete="current-password" required />
-            <button type="button" class="lg-olho" :aria-label="verSenha ? 'Ocultar senha' : 'Mostrar senha'" @click="verSenha = !verSenha">
-              <component :is="verSenha ? EyeOff : Eye" :size="18" :stroke-width="1.75" aria-hidden="true" />
-            </button>
-          </div>
-        </label>
+        <label for="lg-senha">Senha</label>
+        <div class="lg-senha">
+          <input id="lg-senha" v-model="f.senha" :type="verSenha ? 'text' : 'password'" autocomplete="current-password" required />
+          <button type="button" class="lg-olho" :aria-label="verSenha ? 'Ocultar senha' : 'Mostrar senha'" @click="verSenha = !verSenha">
+            <component :is="verSenha ? EyeOff : Eye" :size="18" :stroke-width="1.75" aria-hidden="true" />
+          </button>
+        </div>
         <button class="lg-botao" :disabled="carregando">{{ carregando ? 'Entrando…' : 'Entrar' }}</button>
       </form>
     </div>
@@ -121,7 +116,8 @@ async function entrar() {
 }
 :root.dark .lg-form input { background: #1E2824 }
 .lg-form input:focus { outline: none; border-color: var(--acento); box-shadow: 0 0 0 3px color-mix(in srgb, var(--acento) 25%, transparent) }
-.lg-senha { position: relative }
+.lg-senha { position: relative; margin-bottom: 1rem }
+.lg-form label[for=lg-senha] { margin-bottom: 0 }
 .lg-senha input { padding-right: 3rem }
 .lg-olho { position: absolute; right: .35rem; top: calc(.35rem + 4px); width: 40px; height: 40px; display: grid; place-items: center; border: 0; background: none; color: var(--mudo); cursor: pointer; border-radius: 10px }
 .lg-olho:hover { color: var(--ink) }
