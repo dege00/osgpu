@@ -1,6 +1,6 @@
 <script setup>
 import { onMounted, reactive, ref, watch } from 'vue'
-import { api, brl } from '../api'
+import { api, brl, pode } from '../api'
 
 const lista = ref([]), busca = ref(''), erro = ref(''), msg = ref(''), editando = ref(null)
 const vazio = () => ({ nome: '', preco: 0, ativo: true })
@@ -38,7 +38,7 @@ async function alternar(s) {
   <h1>Serviços</h1>
   <div v-if="erro" class="erro" role="alert">{{ erro }}</div>
   <div v-if="msg" class="card" role="status">{{ msg }}</div>
-  <form class="card" @submit.prevent="salvar">
+  <form v-if="pode('servicos.editar')" class="card" @submit.prevent="salvar">
     <h2>{{ editando ? 'Editar serviço' : 'Novo serviço' }}</h2>
     <div class="linha2">
       <label>Nome<input v-model="f.nome" required /></label>
@@ -57,7 +57,7 @@ async function alternar(s) {
         <span v-if="!s.ativo" class="badge cancelado">inativo</span><br />
         <span class="mudo">{{ brl(s.preco) }}</span>
       </div>
-      <div class="acoes">
+      <div v-if="pode('servicos.editar')" class="acoes">
         <button class="chip" @click="editar(s)">Editar</button>
         <button class="chip" @click="alternar(s)">{{ s.ativo ? 'Desativar' : 'Ativar' }}</button>
       </div>

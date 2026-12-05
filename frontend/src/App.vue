@@ -1,14 +1,16 @@
 <script setup>
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
-import { auth, logout } from './api'
+import { auth, logout, pode } from './api'
 import LogoSecreta from './components/LogoSecreta.vue'
 import PainelTema from './components/PainelTema.vue'
 const route = useRoute()
 const logado = computed(() => auth.access && !route.meta.publico)
 const abas = computed(() => [
   { to: '/', t: 'Início' }, { to: '/os', t: 'Ordens' }, { to: '/clientes', t: 'Clientes' }, { to: '/estoque', t: 'Estoque' },
-  { to: '/servicos', t: 'Serviços' }, { to: '/financeiro', t: 'Financeiro' }, { to: '/configuracoes', t: 'Ajustes' },
+  { to: '/servicos', t: 'Serviços' },
+  ...(pode('financeiro.ver') ? [{ to: '/financeiro', t: 'Financeiro' }] : []),
+  { to: '/configuracoes', t: 'Ajustes' },
   ...(auth.user?.cargo === 'admin' ? [
     { to: '/usuarios', t: 'Usuários' },
   ] : []),

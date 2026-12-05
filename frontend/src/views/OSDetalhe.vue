@@ -2,7 +2,7 @@
 import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import Assinatura from '../components/Assinatura.vue'
-import { api, brl, dataBR, dataHoraBR, STATUS } from '../api'
+import { api, brl, dataBR, dataHoraBR, pode, STATUS } from '../api'
 import { comprimirImagem } from '../utils/imagem'
 import { urlMidia } from '../utils/midia'
 const route = useRoute(), router = useRouter()
@@ -137,6 +137,7 @@ const pagar = wrap(async () => {
   valorPagamento.value = ''; msg.value = 'Pagamento registrado no caixa.'
 })
 const excluir = wrap(async () => { if (confirm('Excluir esta OS? As peças voltam ao estoque.')) { await api(`/os/${os.value.id}/`, { method: 'DELETE' }); router.push('/os') } })
+const podeEditar = computed(() => pode('os.editar'))
 const linkPublico = computed(() => os.value ? `${location.origin}/r/${os.value.token}` : '')
 </script>
 <template>
@@ -149,7 +150,7 @@ const linkPublico = computed(() => os.value ? `${location.origin}/r/${os.value.t
 
     <div class="card">
       <h2>Andamento</h2>
-      <div class="filtros"><button v-for="(l, k) in STATUS" :key="k" class="chip" :class="{ on: os.status === k }" @click="mudarStatus(k)">{{ l }}</button></div>
+      <div class="filtros"><button v-for="(l, k) in STATUS" :key="k" class="chip" :class="{ on: os.status === k }" :disabled="!podeEditar" @click="mudarStatus(k)">{{ l }}</button></div>
       <p class="mudo">Link do cliente: <a :href="linkPublico" target="_blank">{{ linkPublico }}</a></p>
     </div>
 
@@ -185,12 +186,12 @@ const linkPublico = computed(() => os.value ? `${location.origin}/r/${os.value.t
               <td>{{ i.descricao }}</td>
               <td class="r">{{ i.quantidade }}</td>
               <td class="r">{{ brl(i.subtotal) }}</td>
-              <td class="r"><button class="chip" @click="editarItem(i)">Editar</button> <button class="chip" @click="delItem(i.id)" :aria-label="`Remover ${i.descricao}`">Remover</button></td>
+              <td class="r"><template v-if="podeEditar"><button class="chip" @click="editarItem(i)">Editar</button> <button class="chip" @click="delItem(i.id)" :aria-label="`Remover ${i.descricao}`">Remover</button></template></td>
             </template>
           </tr>
         </tbody>
       </table>
-      <form @submit.prevent="addItem" style="margin-top:1rem">
+      <form v-if="podeEditar" @submit.prevent="addItem" style="margin-top:1rem">
         <div class="linha2">
           <label>Tipo<select v-model="item.tipo"><option value="servico">Serviço</option><option value="peca">Peça do estoque</option></select></label>
           <label v-if="item.tipo === 'peca'">Peça<select v-model="item.peca" required><option value="" disabled>Escolha…</option><option v-for="p in pecas" :key="p.id" :value="p.id">{{ p.nome }} ({{ p.quantidade }} un · {{ brl(p.preco) }})</option></select></label>
@@ -207,12 +208,12 @@ const linkPublico = computed(() => os.value ? `${location.origin}/r/${os.value.t
       </form>
       <hr style="border:0;border-top:1px solid var(--linha);margin:1rem 0" />
       <div class="linha2">
-        <label>Desconto (R$)<input v-model="os.desconto" type="number" step="0.01" min="0" /></label>
+        <label>Desconto (R$)<input v-model="os.desconto" type="number" step="0.01" min="0" :disabled="!podeEditar" /></label>
         <div><span class="mudo">Total</span><h1>{{ brl(os.total) }}</h1>
-          <span class="mudo">Custo {{ brl(os.custo) }} · Lucro {{ brl(os.lucro) }}</span></div>
+          <span v-if="os.custo !== undefined" class="mudo">Custo {{ brl(os.custo) }} · Lucro {{ brl(os.lucro) }}</span></div>
       </div>
-      <label>Laudo técnico<textarea v-model="os.laudo"></textarea></label>
-      <button class="btn" @click="salvarLaudo">Salvar laudo e desconto</button>
+      <label>Laudo técnico<textarea v-model="os.laudo" :disabled="!podeEditar"></textarea></label>
+      <button v-if="podeEditar" class="btn" @click="salvarLaudo">Salvar laudo e desconto</button>
     </div>
 
     <div class="card">
@@ -228,20 +229,20 @@ const linkPublico = computed(() => os.value ? `${location.origin}/r/${os.value.t
               <circle cx="12" cy="12" r="3" fill="currentColor" />
             </svg>
           </div>
-          <label class="mostrar-cliente"><input type="checkbox" :checked="f.visivel_cliente" :disabled="fotoSalvando === f.id" @change="atualizarFoto(f, { visivel_cliente: $event.target.checked })" /> Mostrar ao cliente</label>
+          <label class="mostrar-cliente"><input type="checkbox" :checked="f.visivel_cliente" :disabled="!podeEditar || fotoSalvando === f.id" @change="atualizarFoto(f, { visivel_cliente: $event.target.checked })" /> Mostrar ao cliente</label>
           <label>Tipo
-            <select v-model="f.tipo" :disabled="fotoSalvando === f.id" @change="atualizarFoto(f, { tipo: f.tipo })">
+            <select v-model="f.tipo" :disabled="!podeEditar || fotoSalvando === f.id" @change="atualizarFoto(f, { tipo: f.tipo })">
               <option value="entrada">Entrada</option>
               <option value="servico">Serviço</option>
             </select>
           </label>
           <label class="campo-legenda">Legenda
-            <input v-model="f.legenda" maxlength="120" placeholder="Opcional" :disabled="fotoSalvando === f.id" @blur="atualizarFoto(f, { legenda: f.legenda })" />
+            <input v-model="f.legenda" maxlength="120" placeholder="Opcional" :disabled="!podeEditar || fotoSalvando === f.id" @blur="atualizarFoto(f, { legenda: f.legenda })" />
           </label>
-          <button class="chip" :disabled="fotoSalvando === f.id" @click="delFoto(f.id)">Remover</button>
+          <button v-if="podeEditar" class="chip" :disabled="fotoSalvando === f.id" @click="delFoto(f.id)">Remover</button>
         </div>
       </div>
-      <div class="acoes" style="margin-top:.75rem">
+      <div v-if="podeEditar" class="acoes" style="margin-top:.75rem">
         <button type="button" class="btn sec" :disabled="enviandoFoto" @click="abrirCamera">Tirar foto</button>
         <button type="button" class="btn sec" :disabled="enviandoFoto" @click="abrirGaleria">Escolher da galeria</button>
         <span class="mudo dica-camera">Se o celular fechar o navegador ao abrir a câmera, feche outros apps e abas ou diminua a resolução da câmera.</span>
@@ -249,17 +250,20 @@ const linkPublico = computed(() => os.value ? `${location.origin}/r/${os.value.t
       <input ref="inputCamera" type="file" accept="image/*" capture="environment" style="display:none" @change="subirFotos" />
       <input ref="inputGaleria" type="file" accept="image/*" multiple style="display:none" @change="subirFotos" />
       <p v-if="enviandoFoto" class="mudo" role="status">Enviando foto {{ fotoAtual }} de {{ fotoTotal }}…</p>
-      <p v-else class="mudo">As fotos são reduzidas no celular antes do envio. Na galeria você pode escolher várias.</p>
+      <p v-else-if="podeEditar" class="mudo">As fotos são reduzidas no celular antes do envio. Na galeria você pode escolher várias.</p>
     </div>
 
     <div class="card">
       <h2>Assinatura do cliente</h2>
       <img v-if="os.assinatura" :src="urlMidia(os.assinatura)" alt="Assinatura" style="max-width:300px;border:1px solid var(--linha);border-radius:8px;background:#fff" />
-      <p class="mudo" v-if="!os.assinatura">Peça para o cliente assinar com o dedo confirmando o estado do aparelho.</p>
-      <Assinatura @salvar="assinar" />
+      <template v-if="podeEditar">
+        <p class="mudo" v-if="!os.assinatura">Peça para o cliente assinar com o dedo confirmando o estado do aparelho.</p>
+        <Assinatura @salvar="assinar" />
+      </template>
+      <p v-else-if="!os.assinatura" class="mudo">Sem assinatura.</p>
     </div>
 
-    <div class="card" v-if="restante > 0 && os.status !== 'cancelado'">
+    <div class="card" v-if="pode('os.receber') && restante > 0 && os.status !== 'cancelado'">
       <h2>Receber pagamento</h2>
       <p>Restante: <strong>{{ brl(restante) }}</strong></p>
       <div class="linha2">
@@ -270,7 +274,7 @@ const linkPublico = computed(() => os.value ? `${location.origin}/r/${os.value.t
       <button class="btn" @click="pagar">Registrar pagamento</button>
     </div>
 
-    <button class="btn perigo" @click="excluir">Excluir OS</button>
+    <button v-if="pode('os.excluir')" class="btn perigo" @click="excluir">Excluir OS</button>
   </div>
 </template>
 <style scoped>

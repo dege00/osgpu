@@ -1,12 +1,12 @@
 <script setup>
 import { onMounted, ref } from 'vue'
-import { api, auth, brl, STATUS } from '../api'
+import { api, auth, brl, pode, STATUS } from '../api'
 const d = ref(null), erro = ref('')
 onMounted(async () => { try { d.value = await api('/dashboard/') } catch (e) { erro.value = e.message } })
 const etapas = ['em_analise', 'aguardando_peca', 'em_servico', 'finalizado']
 </script>
 <template>
-  <div class="topo"><h1>Olá, {{ auth.user?.first_name || auth.user?.username }}</h1><RouterLink class="btn" to="/os/nova">Nova OS</RouterLink></div>
+  <div class="topo"><h1>Olá, {{ auth.user?.first_name || auth.user?.username }}</h1><RouterLink v-if="pode('os.criar')" class="btn" to="/os/nova">Nova OS</RouterLink></div>
   <div v-if="erro" class="erro">{{ erro }}</div>
   <template v-if="d">
     <div class="grade">

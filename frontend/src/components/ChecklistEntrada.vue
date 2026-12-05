@@ -1,6 +1,6 @@
 <script setup>
 import { onMounted, ref, watch } from 'vue'
-import { api } from '../api'
+import { api, pode } from '../api'
 import ChecklistEditor from './ChecklistEditor.vue'
 
 const props = defineProps({
@@ -59,7 +59,7 @@ watch(() => props.categoria, () => carregar(false))
   <div class="checklist-entrada">
     <div class="titulo-checklist">
       <h2>Checklist de entrada</h2>
-      <button type="button" class="chip" aria-label="Editar itens do checklist" @click="editor = true">⚙️ Editar</button>
+      <button v-if="pode('loja.configurar')" type="button" class="chip" aria-label="Editar itens do checklist" @click="editor = true">⚙️ Editar</button>
     </div>
     <p class="mudo">Registre o estado do aparelho ao receber. Fica registrado como prova.</p>
     <div v-if="erro" class="erro" role="alert">{{ erro }}</div>
