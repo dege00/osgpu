@@ -37,7 +37,8 @@
 html, body { margin: 0; background: var(--paper); color: var(--ink); font: 400 16px/1.5 var(--font) }
 h1, h2, h3 { font-family: var(--font-titulo); line-height: 1.15; margin: 0 0 .5rem }
 h1 { font-size: 1.75rem } h2 { font-size: 1.2rem }
-a { color: var(--acento-texto) }
+/* Em camada: as utilitárias do Tailwind (ex.: text-menu-mudo nos links do menu) precisam vencer esta cor padrão. */
+@layer base { a { color: var(--acento-texto) } }
 :focus-visible { outline: 3px solid var(--ambar); outline-offset: 2px }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important } }
 
