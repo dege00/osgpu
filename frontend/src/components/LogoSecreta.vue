@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { painel, tema, urlTema } from '../composables/useTema'
 
 defineProps({ tamanho: { type: Number, default: 30 } })
-const src = computed(() => urlTema(tema.logo) || '/icon.svg')
+const src = computed(() => urlTema(tema.logo) || '/icone-osgpu.png')
 
 // Três cliques rápidos (até 0,8 s) abrem o painel de personalização. Nada indica que a logo é clicável.
 let cliques = []
