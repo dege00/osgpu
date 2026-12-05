@@ -1,8 +1,7 @@
 <script setup>
-import { computed, onMounted, reactive, ref, watch } from 'vue'
-import { api, auth, brl } from '../api'
+import { onMounted, reactive, ref, watch } from 'vue'
+import { api, brl } from '../api'
 const lista = ref([]), busca = ref(''), erro = ref(''), editando = ref(null), lendo = ref(false)
-const admin = computed(() => auth.user?.cargo === 'admin')
 const vazio = () => ({ nome: '', sku: '', custo: 0, preco: 0, quantidade: 0, minimo: 1 })
 const f = reactive(vazio())
 const carregar = async () => { try { lista.value = (await api('/pecas/?search=' + encodeURIComponent(busca.value))).results } catch (e) { erro.value = e.message } }
@@ -40,7 +39,7 @@ async function lerCodigo() {
       <label>Código / código de barras<input v-model="f.sku" /></label></div>
     <button v-if="suportaCamera" type="button" class="btn sec" style="margin-bottom:.75rem" :disabled="lendo" @click="lerCodigo">{{ lendo ? 'Lendo… aponte a câmera' : 'Ler código com a câmera' }}</button>
     <div class="linha2">
-      <label v-if="admin">Custo (R$)<input v-model="f.custo" type="number" step="0.01" min="0" /></label>
+      <label>Custo (R$)<input v-model="f.custo" type="number" step="0.01" min="0" /></label>
       <label>Preço de venda (R$)<input v-model="f.preco" type="number" step="0.01" min="0" /></label>
     </div>
     <div class="linha2"><label>Quantidade<input v-model.number="f.quantidade" type="number" /></label><label>Estoque mínimo<input v-model.number="f.minimo" type="number" min="0" /></label></div>
@@ -48,7 +47,7 @@ async function lerCodigo() {
   </form>
   <input v-model="busca" type="search" placeholder="Buscar peça ou código" aria-label="Buscar peça" style="margin-bottom:.75rem" />
   <ul class="lista"><li v-for="p in lista" :key="p.id">
-    <div><strong>{{ p.nome }}</strong> <span v-if="p.estoque_baixo" class="badge aguardando_peca">estoque baixo</span><br /><span class="mudo">{{ p.quantidade }} un · <template v-if="admin">custo {{ brl(p.custo) }} · </template>venda {{ brl(p.preco) }}</span></div>
+    <div><strong>{{ p.nome }}</strong> <span v-if="p.estoque_baixo" class="badge aguardando_peca">estoque baixo</span><br /><span class="mudo">{{ p.quantidade }} un · custo {{ brl(p.custo) }} · venda {{ brl(p.preco) }}</span></div>
     <button class="chip" @click="editar(p)">Editar</button></li></ul>
   <p v-if="!lista.length" class="vazio">Nenhuma peça cadastrada.</p>
 </template>

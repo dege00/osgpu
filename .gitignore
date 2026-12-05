@@ -12,3 +12,11 @@ staticfiles
 *.log
 .run-logs/
 
+.env.bak*
+.env
+.env.*
+!.env.example
+*.bak*
+Caddyfile-ativo*
+*.sql
+*.sql.gz

@@ -2,19 +2,20 @@
 import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import Assinatura from '../components/Assinatura.vue'
-import { api, auth, brl, dataBR, dataHoraBR, STATUS } from '../api'
+import { api, brl, dataBR, dataHoraBR, STATUS } from '../api'
 import { comprimirImagem } from '../utils/imagem'
 import { urlMidia } from '../utils/midia'
 const route = useRoute(), router = useRouter()
-const os = ref(null), pecas = ref([]), erro = ref(''), msg = ref('')
+const os = ref(null), pecas = ref([]), servicos = ref([]), erro = ref(''), msg = ref('')
 const inputCamera = ref(null), inputGaleria = ref(null)
 const enviandoFoto = ref(false), fotoAtual = ref(0), fotoTotal = ref(0), fotoSalvando = ref(null)
 const LIMITE_FOTO_ORIGINAL = 20 * 1024 * 1024
-const item = reactive({ tipo: 'servico', peca: '', descricao: '', quantidade: 1, valor_unitario: '' })
+const item = reactive({ tipo: 'servico', peca: '', servico: '', descricao: '', quantidade: 1, valor_unitario: '' })
+const servicoAvulso = computed(() => item.tipo === 'servico' && item.servico === 'outro')
 const forma = ref('pix'), valorPagamento = ref('')
 const itemEdit = reactive({ id: null, quantidade: 1, valor_unitario: '' })
-const admin = computed(() => auth.user?.cargo === 'admin')
 const restante = computed(() => os.value ? Number(os.value.total) - Number(os.value.pago) : 0)
+const checklistItens = computed(() => Array.isArray(os.value?.checklist_itens) ? os.value.checklist_itens : [])
 const wrap = (fn) => async (...a) => { erro.value = ''; msg.value = ''; try { await fn(...a) } catch (e) { erro.value = e.message } }
 
 const carregar = wrap(async () => { os.value = await api(`/os/${route.params.id}/`) })
@@ -32,7 +33,13 @@ onMounted(async () => {
   document.addEventListener('visibilitychange', aoVoltar)
   window.addEventListener('pageshow', aoVoltar)
   await carregar()
-  pecas.value = (await api('/pecas/?page_size=200')).results
+  try {
+    const [rsPecas, rsServicos] = await Promise.all([
+      api('/pecas/?page_size=200'), api('/servicos/?ativo=true&page_size=200'),
+    ])
+    pecas.value = rsPecas.results
+    servicos.value = rsServicos.results
+  } catch (e) { erro.value = e.message }
 })
 onUnmounted(() => {
   document.removeEventListener('visibilitychange', aoVoltar)
@@ -44,9 +51,11 @@ const salvarLaudo = wrap(async () => { await api(`/os/${os.value.id}/`, { method
 const addItem = wrap(async () => {
   const body = { os: os.value.id, tipo: item.tipo, quantidade: item.quantidade }
   if (item.tipo === 'peca') body.peca = item.peca
-  else { body.descricao = item.descricao; body.valor_unitario = item.valor_unitario || 0 }
+  else if (servicoAvulso.value) { body.descricao = item.descricao; body.valor_unitario = item.valor_unitario || 0 }
+  else if (item.servico) body.servico = item.servico
+  else { erro.value = 'Escolha um serviço.'; return }
   await api('/itens/', { method: 'POST', body })
-  Object.assign(item, { peca: '', descricao: '', quantidade: 1, valor_unitario: '' })
+  Object.assign(item, { peca: '', servico: '', descricao: '', quantidade: 1, valor_unitario: '' })
   await carregar()
 })
 const delItem = wrap(async (id) => { await api(`/itens/${id}/`, { method: 'DELETE' }); await carregar() })
@@ -149,7 +158,11 @@ const linkPublico = computed(() => os.value ? `${location.origin}/r/${os.value.t
       <p>{{ os.tipo_aparelho }} {{ os.marca }} {{ os.modelo }}<template v-if="os.numero_serie"> <span class="mudo">· Nº de série {{ os.numero_serie }}</span></template><template v-if="os.imei"> <span class="mudo">· IMEI {{ os.imei }}</span></template><br />
         <strong>Defeito:</strong> {{ os.defeito }}<br />
         <span class="mudo">Entrada {{ dataHoraBR(os.criado_em) }} · Previsão {{ dataBR(os.previsao_entrega) }}<template v-if="os.senha_aparelho"> · Senha: {{ os.senha_aparelho }}</template></span></p>
-      <div v-if="os.checklist" class="checklist-texto">{{ os.checklist }}</div>
+      <div v-if="checklistItens.length || os.checklist || os.observacao_entrada" class="checklist-respostas">
+        <p v-for="(i, idx) in checklistItens" :key="idx"><strong>{{ i.nome }}:</strong> {{ i.resposta === 'sim' ? 'Sim' : 'Não' }}</p>
+        <template v-if="os.checklist"><p class="mudo">Checklist anterior:</p><div class="checklist-texto">{{ os.checklist }}</div></template>
+        <p v-if="os.observacao_entrada"><strong>Observações:</strong> {{ os.observacao_entrada }}</p>
+      </div>
     </div>
 
     <div class="card">
@@ -181,19 +194,22 @@ const linkPublico = computed(() => os.value ? `${location.origin}/r/${os.value.t
         <div class="linha2">
           <label>Tipo<select v-model="item.tipo"><option value="servico">Serviço</option><option value="peca">Peça do estoque</option></select></label>
           <label v-if="item.tipo === 'peca'">Peça<select v-model="item.peca" required><option value="" disabled>Escolha…</option><option v-for="p in pecas" :key="p.id" :value="p.id">{{ p.nome }} ({{ p.quantidade }} un · {{ brl(p.preco) }})</option></select></label>
-          <label v-else>Descrição<input v-model="item.descricao" required /></label>
+          <label v-else-if="item.tipo === 'servico'">Serviço<select v-model="item.servico" required><option value="" disabled>Escolha…</option><option v-for="s in servicos" :key="s.id" :value="s.id">{{ s.nome }} ({{ brl(s.preco) }})</option><option value="outro">Outro serviço (digitar)</option></select></label>
         </div>
         <div class="linha2">
+          <label v-if="item.tipo === 'peca' || servicoAvulso">Descrição<input v-model="item.descricao" required /></label>
           <label>Quantidade<input v-model.number="item.quantidade" type="number" min="1" /></label>
-          <label v-if="item.tipo === 'servico'">Valor unitário<input v-model="item.valor_unitario" type="number" step="0.01" min="0" /></label>
+        </div>
+        <div v-if="servicoAvulso" class="linha2">
+          <label>Valor unitário<input v-model="item.valor_unitario" type="number" step="0.01" min="0" /></label>
         </div>
         <button class="btn sec">Adicionar item</button>
       </form>
       <hr style="border:0;border-top:1px solid var(--linha);margin:1rem 0" />
       <div class="linha2">
-        <label>Desconto (R$)<input v-model="os.desconto" type="number" step="0.01" min="0" :disabled="auth.user?.cargo === 'tecnico'" /></label>
+        <label>Desconto (R$)<input v-model="os.desconto" type="number" step="0.01" min="0" /></label>
         <div><span class="mudo">Total</span><h1>{{ brl(os.total) }}</h1>
-          <span class="mudo" v-if="admin">Custo {{ brl(os.custo) }} · Lucro {{ brl(os.lucro) }}</span></div>
+          <span class="mudo">Custo {{ brl(os.custo) }} · Lucro {{ brl(os.lucro) }}</span></div>
       </div>
       <label>Laudo técnico<textarea v-model="os.laudo"></textarea></label>
       <button class="btn" @click="salvarLaudo">Salvar laudo e desconto</button>
@@ -254,7 +270,7 @@ const linkPublico = computed(() => os.value ? `${location.origin}/r/${os.value.t
       <button class="btn" @click="pagar">Registrar pagamento</button>
     </div>
 
-    <button v-if="admin" class="btn perigo" @click="excluir">Excluir OS</button>
+    <button class="btn perigo" @click="excluir">Excluir OS</button>
   </div>
 </template>
 <style scoped>

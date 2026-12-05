@@ -6,7 +6,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import override_settings
 from PIL import Image
 
-from .models import FotoOS, ItemOS, Lancamento, OrdemServico
+from .models import FotoOS, ItemOS, Lancamento, OrdemServico, Servico
 from .tests import BaseTeste
 
 
@@ -43,12 +43,12 @@ class TecnicoSoMexeNasPropriasOS(BaseTeste):
         self.autenticar(self.tecnico)
         self.assertEqual(self.client.delete(f"/api/itens/{item.id}/").status_code, 404)
 
-    def test_tecnico_nao_altera_desconto_mas_salva_laudo(self):
+    def test_tecnico_altera_desconto_e_salva_laudo(self):
         self.autenticar(self.tecnico)
         r = self.client.patch(f"/api/os/{self.os_minha.id}/", {"desconto": "10"}, format="json")
-        self.assertEqual(r.status_code, 400)
+        self.assertEqual(r.status_code, 200, r.data)
         r = self.client.patch(f"/api/os/{self.os_minha.id}/", {"laudo": "ok", "desconto": "0"}, format="json")
-        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.status_code, 200, r.data)
 
     def test_atendente_aplica_desconto(self):
         self.autenticar(self.atendente)
@@ -184,3 +184,134 @@ class Desempenho(BaseTeste):
         self.assertEqual((a.numero, b.numero), (1, 2))
         outra = self.criar_os(loja=self.outra_loja)
         self.assertEqual(outra.numero, 1)
+
+
+class Servicos(BaseTeste):
+    def setUp(self):
+        super().setUp()
+        self.autenticar(self.admin)
+        self.servico = Servico.objects.create(loja=self.loja, nome="Troca de tela", preco="120.00")
+        self.servico_b = Servico.objects.create(loja=self.outra_loja, nome="Serviço da loja B", preco="90.00")
+
+    def adicionar_servico(self, os_id, servico_id):
+        return self.client.post("/api/itens/", {
+            "os": os_id, "tipo": "servico", "servico": servico_id, "quantidade": 2,
+        }, format="json")
+
+    def test_crud(self):
+        r = self.client.post("/api/servicos/", {"nome": "Limpeza", "preco": "50.00"}, format="json")
+        self.assertEqual(r.status_code, 201, r.data)
+        sid = r.data["id"]
+        self.assertTrue(r.data["ativo"])
+        self.assertEqual(self.client.get("/api/servicos/").data["count"], 2)
+        self.assertEqual(self.client.get(f"/api/servicos/{sid}/").data["nome"], "Limpeza")
+        r = self.client.patch(f"/api/servicos/{sid}/", {"nome": "Limpeza completa", "preco": "60.00"}, format="json")
+        self.assertEqual(r.status_code, 200, r.data)
+        self.servico.refresh_from_db()
+        self.assertEqual(Servico.objects.get(pk=sid).nome, "Limpeza completa")
+        self.assertEqual(self.client.delete(f"/api/servicos/{sid}/").status_code, 204)
+        self.assertFalse(Servico.objects.filter(pk=sid).exists())
+
+    def test_busca_e_filtro_por_ativo(self):
+        self.servico.ativo = False
+        self.servico.save()
+        self.assertEqual(self.client.get("/api/servicos/?ativo=true").data["count"], 0)
+        self.assertEqual(self.client.get("/api/servicos/?ativo=false").data["count"], 1)
+        self.assertEqual(self.client.get("/api/servicos/?search=Serviço da loja").data["count"], 0)
+        self.assertEqual(self.client.get("/api/servicos/?search=troca").data["count"], 1)
+
+    def test_isolamento_entre_lojas(self):
+        self.autenticar(self.admin_b)
+        self.assertEqual(self.client.get("/api/servicos/").data["count"], 1)
+        self.assertEqual(self.client.get(f"/api/servicos/{self.servico.id}/").status_code, 404)
+        self.assertEqual(self.client.patch(f"/api/servicos/{self.servico.id}/", {"preco": "1"}, format="json").status_code, 404)
+        self.assertEqual(self.client.delete(f"/api/servicos/{self.servico.id}/").status_code, 404)
+        os_b = self.criar_os(loja=self.outra_loja)
+        r = self.adicionar_servico(os_b.id, self.servico.id)
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("Serviço inválido.", str(r.data))
+
+    def test_atendente_e_tecnico_listam_e_escrevem(self):
+        for usuario in (self.atendente, self.tecnico):
+            self.autenticar(usuario)
+            self.assertEqual(self.client.get("/api/servicos/").status_code, 200)
+            self.assertEqual(self.client.get("/api/servicos/").data["count"], 1)
+            r = self.client.post("/api/servicos/", {"nome": f"Novo {usuario.id}", "preco": "1"}, format="json")
+            self.assertEqual(r.status_code, 201, r.data)
+            sid = r.data["id"]
+            r = self.client.patch(f"/api/servicos/{sid}/", {"preco": "2"}, format="json")
+            self.assertEqual(r.status_code, 200, r.data)
+            self.assertEqual(self.client.delete(f"/api/servicos/{sid}/").status_code, 204)
+
+    def test_preco_negativo_recusado(self):
+        r = self.client.post("/api/servicos/", {"nome": "Negativo", "preco": "-1"}, format="json")
+        self.assertEqual(r.status_code, 400)
+
+    def test_nome_duplicado_na_mesma_loja_recusado(self):
+        r = self.client.post("/api/servicos/", {"nome": "  troca DE tela  ", "preco": "10"}, format="json")
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("Já existe um serviço com esse nome nesta loja.", str(r.data))
+        self.assertEqual(self.client.patch(f"/api/servicos/{self.servico.id}/", {"nome": "TROCA DE TELA"}, format="json").status_code, 200)
+        self.autenticar(self.admin_b)
+        self.assertEqual(self.client.post("/api/servicos/", {"nome": "Troca de tela", "preco": "10"}, format="json").status_code, 201)
+
+    def test_item_com_servico_copia_nome_e_valor(self):
+        os_ = self.criar_os()
+        r = self.adicionar_servico(os_.id, self.servico.id)
+        self.assertEqual(r.status_code, 201, r.data)
+        self.assertEqual(r.data["descricao"], "Troca de tela")
+        self.assertEqual(float(r.data["valor_unitario"]), 120.0)
+        self.assertEqual(float(r.data["subtotal"]), 240.0)
+
+    def test_alterar_preco_ou_excluir_servico_nao_muda_os_criada(self):
+        os_ = self.criar_os()
+        item_id = self.adicionar_servico(os_.id, self.servico.id).data["id"]
+        self.servico.preco = "999.00"
+        self.servico.save()
+        self.servico.delete()
+        item = ItemOS.objects.get(pk=item_id)
+        self.assertEqual(item.descricao, "Troca de tela")
+        self.assertEqual(float(item.valor_unitario), 120.0)
+        os_.refresh_from_db()
+        self.assertEqual(float(os_.total), 240.0)
+
+    def test_servico_inativo_recusado_na_os(self):
+        self.servico.ativo = False
+        self.servico.save()
+        r = self.adicionar_servico(self.criar_os().id, self.servico.id)
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("Serviço inválido.", str(r.data))
+
+    def test_servico_so_no_tipo_servico(self):
+        r = self.client.post("/api/itens/", {
+            "os": self.criar_os().id, "tipo": "peca", "peca": self.peca.id,
+            "servico": self.servico.id, "quantidade": 1,
+        }, format="json")
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("Serviço só pode ser usado no tipo serviço.", str(r.data))
+
+    def test_os_cancelada_continua_bloqueando_itens(self):
+        os_ = self.criar_os(status="cancelado")
+        r = self.adicionar_servico(os_.id, self.servico.id)
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("OS cancelada", str(r.data))
+
+    def test_servico_avulso_continua_funcionando(self):
+        r = self.adicionar_item(self.criar_os().id)
+        self.assertEqual(r.status_code, 201, r.data)
+        self.assertEqual(r.data["descricao"], "Mão de obra")
+
+
+class FinanceiroEAjustesParaTodos(BaseTeste):
+    def test_atendente_usa_financeiro(self):
+        self.autenticar(self.atendente)
+        r = self.client.post("/api/lancamentos/", {"tipo": "saida", "descricao": "luz", "valor": "10"}, format="json")
+        self.assertEqual(r.status_code, 201, r.data)
+        self.assertEqual(self.client.get("/api/lancamentos/resumo/").status_code, 200)
+        self.assertEqual(self.client.delete(f"/api/lancamentos/{r.data['id']}/").status_code, 204)
+
+    def test_atendente_edita_dados_da_loja(self):
+        self.autenticar(self.atendente)
+        r = self.client.patch("/api/auth/eu/", {"nome": "Assistência Nova"}, format="json")
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(self.client.get("/api/auth/eu/").data["loja"]["nome"], "Assistência Nova")
