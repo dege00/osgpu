@@ -25,6 +25,7 @@ urlpatterns = [
     path("tema/", TemaView.as_view()),
     path("tema/desbloquear/", DesbloquearTema.as_view()),
     path("tema/restaurar/", RestaurarTema.as_view()),
+    path("funcoes/", views.catalogo_funcoes),
     path("dashboard/", views.dashboard),
     path("saude/", views.saude),
     path("publico/os/<str:token>/", views.acompanhar),

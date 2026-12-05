@@ -1,6 +1,6 @@
 <script setup>
 import { onMounted, reactive, ref } from 'vue'
-import { api, setSession } from '../api'
+import { api, pode, setSession } from '../api'
 import { urlMidia } from '../utils/midia'
 
 const f = reactive({ nome: '', telefone: '', documento: '', endereco: '', termo_garantia: '' })
@@ -83,7 +83,7 @@ async function exportar(tipo) {
   <div v-if="erro" class="erro" role="alert">{{ erro }}</div>
   <div v-if="msg" class="card" role="status">{{ msg }}</div>
 
-  <form class="card" @submit.prevent="salvar">
+  <form v-if="pode('loja.configurar')" class="card" @submit.prevent="salvar">
     <h2>Dados que aparecem na OS e no PDF</h2>
     <label>Nome da assistência<input v-model="f.nome" required /></label>
     <div class="linha2">
@@ -111,7 +111,7 @@ async function exportar(tipo) {
     <button class="btn" :disabled="trocando">{{ trocando ? 'Alterando…' : 'Alterar senha' }}</button>
   </form>
 
-  <section class="card">
+  <section v-if="pode('dados.exportar')" class="card">
     <h2>Exportar dados</h2>
     <p class="mudo">Baixe uma planilha Excel (.xlsx) com os dados da sua assistência.</p>
     <div v-if="exportarErro" class="erro" role="alert">{{ exportarErro }}</div>

@@ -1,6 +1,6 @@
 <script setup>
 import { onMounted, reactive, ref, watch } from 'vue'
-import { api, brl } from '../api'
+import { api, brl, pode } from '../api'
 const lista = ref([]), busca = ref(''), erro = ref(''), editando = ref(null), lendo = ref(false)
 const vazio = () => ({ nome: '', sku: '', custo: 0, preco: 0, quantidade: 0, minimo: 1 })
 const f = reactive(vazio())
@@ -10,7 +10,9 @@ function editar(p) { editando.value = p.id; Object.assign(f, vazio(), p); window
 function cancelar() { editando.value = null; Object.assign(f, vazio()) }
 async function salvar() {
   erro.value = ''
-  try { await api(editando.value ? `/pecas/${editando.value}/` : '/pecas/', { method: editando.value ? 'PATCH' : 'POST', body: f }); cancelar(); carregar() }
+  const body = { ...f }
+  if (!pode('custos.ver')) delete body.custo  // o backend ignora o custo de quem não pode vê-lo
+  try { await api(editando.value ? `/pecas/${editando.value}/` : '/pecas/', { method: editando.value ? 'PATCH' : 'POST', body }); cancelar(); carregar() }
   catch (e) { erro.value = e.message }
 }
 // Leitura de código de barras pela câmera (BarcodeDetector: Chrome/Android). Sem suporte, digite o código.
@@ -32,14 +34,14 @@ async function lerCodigo() {
 </script>
 <template>
   <h1>Estoque de peças</h1>
-  <form class="card" @submit.prevent="salvar">
+  <form v-if="pode('estoque.editar')" class="card" @submit.prevent="salvar">
     <h2>{{ editando ? 'Editar peça' : 'Nova peça' }}</h2>
     <div v-if="erro" class="erro">{{ erro }}</div>
     <div class="linha2"><label>Nome<input v-model="f.nome" required /></label>
       <label>Código / código de barras<input v-model="f.sku" /></label></div>
     <button v-if="suportaCamera" type="button" class="btn sec" style="margin-bottom:.75rem" :disabled="lendo" @click="lerCodigo">{{ lendo ? 'Lendo… aponte a câmera' : 'Ler código com a câmera' }}</button>
     <div class="linha2">
-      <label>Custo (R$)<input v-model="f.custo" type="number" step="0.01" min="0" /></label>
+      <label v-if="pode('custos.ver')">Custo (R$)<input v-model="f.custo" type="number" step="0.01" min="0" /></label>
       <label>Preço de venda (R$)<input v-model="f.preco" type="number" step="0.01" min="0" /></label>
     </div>
     <div class="linha2"><label>Quantidade<input v-model.number="f.quantidade" type="number" /></label><label>Estoque mínimo<input v-model.number="f.minimo" type="number" min="0" /></label></div>
@@ -47,7 +49,7 @@ async function lerCodigo() {
   </form>
   <input v-model="busca" type="search" placeholder="Buscar peça ou código" aria-label="Buscar peça" style="margin-bottom:.75rem" />
   <ul class="lista"><li v-for="p in lista" :key="p.id">
-    <div><strong>{{ p.nome }}</strong> <span v-if="p.estoque_baixo" class="badge aguardando_peca">estoque baixo</span><br /><span class="mudo">{{ p.quantidade }} un · custo {{ brl(p.custo) }} · venda {{ brl(p.preco) }}</span></div>
-    <button class="chip" @click="editar(p)">Editar</button></li></ul>
+    <div><strong>{{ p.nome }}</strong> <span v-if="p.estoque_baixo" class="badge aguardando_peca">estoque baixo</span><br /><span class="mudo">{{ p.quantidade }} un<template v-if="p.custo !== undefined"> · custo {{ brl(p.custo) }}</template> · venda {{ brl(p.preco) }}</span></div>
+    <button v-if="pode('estoque.editar')" class="chip" @click="editar(p)">Editar</button></li></ul>
   <p v-if="!lista.length" class="vazio">Nenhuma peça cadastrada.</p>
 </template>

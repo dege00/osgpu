@@ -15,10 +15,10 @@ class UsuarioAdmin(BaseUserAdmin):
     list_display = ["username", "first_name", "loja", "cargo", "is_active"]
     list_filter = ["loja", "cargo", "is_active"]
     fieldsets = BaseUserAdmin.fieldsets + (
-        ("Assistência", {"fields": ("loja", "cargo", "telefone")}),
+        ("Assistência", {"fields": ("loja", "cargo", "telefone", "funcoes")}),
     )
     add_fieldsets = BaseUserAdmin.add_fieldsets + (
-        ("Assistência", {"fields": ("loja", "cargo", "telefone")}),
+        ("Assistência", {"fields": ("loja", "cargo", "telefone", "funcoes")}),
     )
 
 

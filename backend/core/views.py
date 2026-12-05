@@ -21,6 +21,7 @@ from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
 from .estoque import baixar_estoque, baixar_itens, devolver_estoque, devolver_itens
 from .exportacao import exportar_clientes, exportar_pecas, resposta_xlsx
+from .funcoes import GRUPOS, MODELOS
 from .imagens import processar_assinatura
 from .models import Cliente, FotoOS, ItemChecklist, ItemOS, Lancamento, Loja, OrdemServico, Peca, Servico, Usuario
 from .permissoes import ordens_visiveis
@@ -53,9 +54,36 @@ class SoAdmin(TemLoja):
         return super().has_permission(request, view) and request.user.eh_admin
 
 
+class PorFuncao(TemLoja):
+    """Exige a função (core/funcoes.py) ligada à ação atual da view.
+
+    A view declara `funcoes = {ação: "funcao"}`; a ação é a do ViewSet (create, destroy,
+    pagar...) ou o método HTTP em minúsculas nas APIViews. Uma tupla aceita qualquer uma das
+    funções. Ação fora do dicionário só exige ser da loja (por exemplo, listar clientes).
+    """
+    message = "Você não tem permissão para esta ação. Peça ao administrador da loja."
+
+    def has_permission(self, request, view):
+        if not super().has_permission(request, view):
+            return False
+        acao = getattr(view, "action", None) or request.method.lower()
+        exigida = getattr(view, "funcoes", {}).get(acao)
+        if not exigida:
+            return True
+        alternativas = (exigida,) if isinstance(exigida, str) else exigida
+        return any(request.user.pode(f) for f in alternativas)
+
+
+ESCRITA = ("create", "update", "partial_update", "destroy")
+
+
+def exigir(funcao, acoes=ESCRITA):
+    return {acao: funcao for acao in acoes}
+
+
 class LojaViewSet(viewsets.ModelViewSet):
     """Isola os dados: cada usuário só enxerga/grava na própria loja."""
-    permission_classes = [TemLoja]
+    permission_classes = [PorFuncao]
 
     def get_queryset(self):
         return super().get_queryset().filter(loja=self.request.user.loja)
@@ -68,6 +96,8 @@ class ClienteViewSet(LojaViewSet):
     queryset = Cliente.objects.all()
     serializer_class = ClienteSerializer
     search_fields = ["nome", "telefone", "documento"]
+    # Quem abre OS precisa poder cadastrar o cliente na hora (tela de nova OS).
+    funcoes = {**exigir("clientes.editar"), "create": ("clientes.editar", "os.criar")}
 
     def perform_destroy(self, inst):
         # OrdemServico.cliente usa PROTECT: sem este tratamento o Django lança ProtectedError (erro 500).
@@ -83,6 +113,7 @@ class PecaViewSet(LojaViewSet):
     queryset = Peca.objects.all()
     serializer_class = PecaSerializer
     search_fields = ["nome", "sku"]
+    funcoes = exigir("estoque.editar")
 
     @action(detail=False)
     def por_codigo(self, request):
@@ -94,6 +125,7 @@ class ServicoViewSet(LojaViewSet):
     queryset = Servico.objects.all()
     serializer_class = ServicoSerializer
     search_fields = ["nome"]
+    funcoes = exigir("servicos.editar")
     filterset_fields = ["ativo"]
 
 
@@ -101,6 +133,7 @@ class ChecklistItemViewSet(LojaViewSet):
     queryset = ItemChecklist.objects.all()
     serializer_class = ItemChecklistSerializer
     filterset_fields = ["categoria"]
+    funcoes = exigir("loja.configurar", ESCRITA + ("reordenar",))
     pagination_class = None
 
     def get_queryset(self):
@@ -159,6 +192,12 @@ class OSViewSet(LojaViewSet):
     filterset_fields = ["status", "cliente"]
     search_fields = ["numero", "cliente__nome", "modelo", "marca", "numero_serie", "imei", "tipo_aparelho"]
     parser_classes = [JSONParser, FormParser, MultiPartParser]
+    funcoes = {
+        "create": "os.criar",
+        **exigir("os.editar", ("update", "partial_update", "status", "assinar")),
+        "destroy": "os.excluir",
+        "pagar": "os.receber",
+    }
 
     def get_queryset(self):
         qs = ordens_visiveis(self.request.user).select_related("cliente")
@@ -278,7 +317,8 @@ class OSViewSet(LojaViewSet):
 
 class ItemOSViewSet(viewsets.ModelViewSet):
     """Adicionar/editar/remover peça dá baixa/devolve automaticamente no estoque."""
-    permission_classes = [TemLoja]
+    permission_classes = [PorFuncao]
+    funcoes = exigir("os.editar")
     serializer_class = ItemOSSerializer
     filterset_fields = ["os"]
 
@@ -329,7 +369,8 @@ class ItemOSViewSet(viewsets.ModelViewSet):
 
 
 class FotoViewSet(viewsets.ModelViewSet):
-    permission_classes = [TemLoja]
+    permission_classes = [PorFuncao]
+    funcoes = exigir("os.editar")
     serializer_class = FotoSerializer
     parser_classes = [JSONParser, MultiPartParser, FormParser]
     filterset_fields = ["os"]
@@ -356,6 +397,7 @@ class LancamentoViewSet(LojaViewSet):
     queryset = Lancamento.objects.all()
     serializer_class = LancamentoSerializer
     filterset_fields = ["tipo", "data"]
+    funcoes = {**exigir("financeiro.ver", ("list", "retrieve", "resumo")), **exigir("financeiro.lancar")}
     search_fields = ["descricao"]
 
     def get_queryset(self):
@@ -452,7 +494,8 @@ class TrocarSenha(APIView):
 
 
 class ExportarClientes(APIView):
-    permission_classes = [TemLoja]
+    permission_classes = [PorFuncao]
+    funcoes = {"get": "dados.exportar"}
 
     def get(self, request):
         wb = exportar_clientes(request.user.loja)
@@ -460,10 +503,11 @@ class ExportarClientes(APIView):
 
 
 class ExportarPecas(APIView):
-    permission_classes = [TemLoja]
+    permission_classes = [PorFuncao]
+    funcoes = {"get": "dados.exportar"}
 
     def get(self, request):
-        wb = exportar_pecas(request.user.loja)
+        wb = exportar_pecas(request.user.loja, incluir_custo=request.user.pode("custos.ver"))
         return resposta_xlsx(wb, f"pecas-{timezone.localdate():%Y-%m-%d}.xlsx")
 
 
@@ -476,10 +520,22 @@ class Eu(APIView):
     def patch(self, request):
         if not request.user.loja:
             return Response(status=403)
+        if not request.user.pode("loja.configurar"):
+            raise PermissionDenied(PorFuncao.message)
         s = LojaSerializer(request.user.loja, data=request.data, partial=True, context={"request": request})
         s.is_valid(raise_exception=True)
         s.save()
         return Response(UsuarioSerializer(request.user, context={"request": request}).data)
+
+
+@api_view(["GET"])
+@permission_classes([SoAdmin])
+def catalogo_funcoes(request):
+    """Lista das caixinhas da tela de usuários, agrupadas, e os modelos prontos (técnico, atendente)."""
+    return Response({
+        "grupos": [{"nome": nome, "funcoes": [{"chave": c, "rotulo": r} for c, r in itens]} for nome, itens in GRUPOS],
+        "modelos": MODELOS,
+    })
 
 
 @api_view(["GET"])
@@ -497,7 +553,8 @@ def dashboard(request):
     saidas = l.filter(tipo="saida").aggregate(s=Sum("valor"))["s"] or 0
     finalizadas = ordens.filter(status="finalizado").prefetch_related("itens", "lancamentos")
     receber = sum((o.total - o.pago for o in finalizadas), Decimal("0"))
-    out.update(entradas_mes=e, saidas_mes=saidas, saldo_mes=e - saidas, a_receber=receber)
+    if request.user.pode("financeiro.ver"):  # sem a função, o painel mostra só a contagem das OS
+        out.update(entradas_mes=e, saidas_mes=saidas, saldo_mes=e - saidas, a_receber=receber)
     return Response(out)
 
 

@@ -70,11 +70,18 @@ def exportar_clientes(loja):
     return gerar_planilha(cabecalhos, linhas, larguras)
 
 
-def exportar_pecas(loja):
-    cabecalhos = ["Nome", "Código", "Custo", "Preço de venda", "Quantidade", "Estoque mínimo"]
-    larguras = [30, 18, 14, 16, 12, 16]
+def exportar_pecas(loja, incluir_custo=True):
+    """Sem a função "custos.ver" a coluna Custo não vai para a planilha."""
+    if incluir_custo:
+        cabecalhos = ["Nome", "Código", "Custo", "Preço de venda", "Quantidade", "Estoque mínimo"]
+        larguras = [30, 18, 14, 16, 12, 16]
+        moedas = {3, 4}
+    else:
+        cabecalhos = ["Nome", "Código", "Preço de venda", "Quantidade", "Estoque mínimo"]
+        larguras = [30, 18, 16, 12, 16]
+        moedas = {3}
     linhas = (
-        [texto_seguro(p.nome), texto_seguro(p.sku), p.custo, p.preco, p.quantidade, p.minimo]
+        [texto_seguro(p.nome), texto_seguro(p.sku), *([p.custo] if incluir_custo else []), p.preco, p.quantidade, p.minimo]
         for p in Peca.objects.filter(loja=loja).order_by("nome").iterator()
     )
-    return gerar_planilha(cabecalhos, linhas, larguras, moedas={3, 4})
+    return gerar_planilha(cabecalhos, linhas, larguras, moedas=moedas)

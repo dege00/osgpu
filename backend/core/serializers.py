@@ -5,6 +5,7 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
 
 from .fields import RelativeImageField
+from .funcoes import validar_funcoes
 from .imagens import MAX_IMAGEM_BYTES, erro_imagem, reduzir_imagem, validar_imagem
 from .permissoes import ordens_visiveis
 from .models import Cliente, FotoOS, HistoricoStatus, ItemChecklist, ItemOS, Lancamento, Loja, OrdemServico, Peca, Servico, Usuario
@@ -20,6 +21,23 @@ class ImagemLimitada(RelativeImageField):
             return super().to_internal_value(data)
         except (serializers.ValidationError, DjangoValidationError):
             raise serializers.ValidationError(erro_imagem(data)) from None
+
+
+class OcultaCustos:
+    """Remove os campos de custo/lucro (leitura e escrita) de quem não tem a função "custos.ver".
+
+    Sem request no contexto também oculta: o padrão é não expor.
+    """
+    campos_custo = ()
+
+    def get_fields(self):
+        fields = super().get_fields()
+        request = self.context.get("request")
+        user = getattr(request, "user", None)
+        if not (user and user.is_authenticated and user.pode("custos.ver")):
+            for campo in self.campos_custo:
+                fields.pop(campo, None)
+        return fields
 
 
 class LojaSerializer(serializers.ModelSerializer):
@@ -48,10 +66,19 @@ class LojaSerializer(serializers.ModelSerializer):
 class UsuarioSerializer(serializers.ModelSerializer):
     loja = LojaSerializer(read_only=True)
     senha = serializers.CharField(write_only=True, required=False, min_length=6)
+    funcoes = serializers.JSONField(required=False)
+    permissoes = serializers.ListField(source="funcoes_efetivas", read_only=True)
 
     class Meta:
         model = Usuario
-        fields = ["id", "username", "first_name", "email", "cargo", "telefone", "loja", "senha", "is_active"]
+        fields = ["id", "username", "first_name", "email", "cargo", "telefone", "loja", "senha", "is_active",
+                  "funcoes", "permissoes"]
+
+    def validate_funcoes(self, valor):
+        try:
+            return validar_funcoes(valor)
+        except ValueError as e:
+            raise serializers.ValidationError(str(e)) from None
 
     def validate(self, data):
         request = self.context.get("request")
@@ -89,7 +116,8 @@ class ClienteSerializer(serializers.ModelSerializer):
         fields = ["id", "nome", "telefone", "email", "documento", "observacoes", "criado_em"]
 
 
-class PecaSerializer(serializers.ModelSerializer):
+class PecaSerializer(OcultaCustos, serializers.ModelSerializer):
+    campos_custo = ("custo",)
     estoque_baixo = serializers.SerializerMethodField()
 
     class Meta:
@@ -152,7 +180,8 @@ class ServicoSerializer(serializers.ModelSerializer):
         return nome
 
 
-class ItemOSSerializer(serializers.ModelSerializer):
+class ItemOSSerializer(OcultaCustos, serializers.ModelSerializer):
+    campos_custo = ("custo_unitario",)
     subtotal = serializers.DecimalField(max_digits=12, decimal_places=2, read_only=True)
 
     class Meta:
@@ -217,7 +246,8 @@ class HistoricoSerializer(serializers.ModelSerializer):
         fields = ["status", "status_label", "criado_em"]
 
 
-class OSSerializer(serializers.ModelSerializer):
+class OSSerializer(OcultaCustos, serializers.ModelSerializer):
+    campos_custo = ("custo", "lucro")
     cliente_nome = serializers.CharField(source="cliente.nome", read_only=True)
     cliente_telefone = serializers.CharField(source="cliente.telefone", read_only=True)
     status_label = serializers.CharField(source="get_status_display", read_only=True)

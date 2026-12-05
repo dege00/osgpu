@@ -1,6 +1,6 @@
 <script setup>
 import { onMounted, reactive, ref, watch } from 'vue'
-import { api } from '../api'
+import { api, pode } from '../api'
 const lista = ref([]), busca = ref(''), erro = ref(''), editando = ref(null)
 const vazio = () => ({ nome: '', telefone: '', email: '', documento: '', observacoes: '' })
 const f = reactive(vazio())
@@ -18,7 +18,7 @@ async function salvar() {
 </script>
 <template>
   <h1>Clientes</h1>
-  <form class="card" @submit.prevent="salvar">
+  <form v-if="pode('clientes.editar')" class="card" @submit.prevent="salvar">
     <h2>{{ editando ? 'Editar cliente' : 'Novo cliente' }}</h2>
     <div v-if="erro" class="erro">{{ erro }}</div>
     <div class="linha2"><label>Nome<input v-model="f.nome" required /></label><label>WhatsApp<input v-model="f.telefone" inputmode="tel" /></label></div>
@@ -26,6 +26,6 @@ async function salvar() {
     <div class="acoes"><button class="btn">Salvar cliente</button><button v-if="editando" type="button" class="btn sec" @click="cancelar">Cancelar</button></div>
   </form>
   <input v-model="busca" type="search" placeholder="Buscar cliente" aria-label="Buscar cliente" style="margin-bottom:.75rem" />
-  <ul class="lista"><li v-for="c in lista" :key="c.id"><div><strong>{{ c.nome }}</strong><br /><span class="mudo">{{ c.telefone }}</span></div><button class="chip" @click="editar(c)">Editar</button></li></ul>
+  <ul class="lista"><li v-for="c in lista" :key="c.id"><div><strong>{{ c.nome }}</strong><br /><span class="mudo">{{ c.telefone }}</span></div><button v-if="pode('clientes.editar')" class="chip" @click="editar(c)">Editar</button></li></ul>
   <p v-if="!lista.length" class="vazio">Nenhum cliente ainda. Cadastre o primeiro acima.</p>
 </template>

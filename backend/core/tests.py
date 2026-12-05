@@ -16,7 +16,11 @@ from PIL import Image
 from openpyxl import load_workbook
 from rest_framework.test import APITestCase
 
+from .funcoes import TODAS
 from .models import Cliente, FotoOS, ItemOS, Loja, OrdemServico, Peca, Usuario
+
+FUNCOES_ANTIGAS = list(TODAS)
+FUNCOES_TECNICO_ANTIGO = [f for f in TODAS if f != "os.ver_todas"]
 
 MEDIA_TEST = tempfile.mkdtemp(prefix="assistec-test-")
 
@@ -42,9 +46,13 @@ class BaseTeste(APITestCase):
         self.loja = Loja.objects.create(nome="Loja A")
         self.outra_loja = Loja.objects.create(nome="Loja B")
         self.admin = Usuario.objects.create_user("admin", password="SenhaForte123", loja=self.loja, cargo="admin")
-        self.atendente = Usuario.objects.create_user("atendente", password="SenhaForte123", loja=self.loja, cargo="atendente")
-        self.tecnico = Usuario.objects.create_user("tecnico", password="SenhaForte123", loja=self.loja, cargo="tecnico")
-        self.tecnico2 = Usuario.objects.create_user("tecnico2", password="SenhaForte123", loja=self.loja, cargo="tecnico")
+        # Mesmas funções que a migration 0010 dá aos usuários que já existiam (acesso de antes).
+        self.atendente = Usuario.objects.create_user("atendente", password="SenhaForte123", loja=self.loja, cargo="atendente",
+                                                     funcoes=FUNCOES_ANTIGAS)
+        self.tecnico = Usuario.objects.create_user("tecnico", password="SenhaForte123", loja=self.loja, cargo="tecnico",
+                                                   funcoes=FUNCOES_TECNICO_ANTIGO)
+        self.tecnico2 = Usuario.objects.create_user("tecnico2", password="SenhaForte123", loja=self.loja, cargo="tecnico",
+                                                    funcoes=FUNCOES_TECNICO_ANTIGO)
         self.admin_b = Usuario.objects.create_user("adminb", password="SenhaForte123", loja=self.outra_loja, cargo="admin")
         self.cliente = Cliente.objects.create(loja=self.loja, nome="Cliente A", telefone="86999990000")
         self.peca = Peca.objects.create(loja=self.loja, nome="Tela", custo=30, preco=100, quantidade=10)

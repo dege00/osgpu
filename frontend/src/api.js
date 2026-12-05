@@ -69,6 +69,16 @@ export async function api(path, { method = 'GET', body, form, blob } = {}, retry
   return r.json().catch(() => null)
 }
 
+// Funções liberadas para o usuário (veja backend/core/funcoes.py). Só esconde menus e botões:
+// quem garante a permissão de verdade é o backend, que confere cada requisição.
+export const pode = (funcao) => !!auth.user?.permissoes?.includes(funcao)
+
+// Recarrega o usuário (e as funções dele) do servidor: mudanças feitas pelo administrador
+// aparecem ao reabrir o sistema, sem precisar sair e entrar de novo.
+export async function atualizarUsuario() {
+  try { setSession({ usuario: await api('/auth/eu/') }) } catch { /* sem rede: segue com o que está salvo */ }
+}
+
 export const brl = (v) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 export const dataBR = (d) => d ? new Date(d).toLocaleDateString('pt-BR') : '—'
 export const dataHoraBR = (d) => d ? new Date(d).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '—'
