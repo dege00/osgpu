@@ -31,6 +31,8 @@ function alternarMenu() {
 
 const iconeModo = computed(() => ({ sistema: Monitor, claro: Sun, escuro: Moon })[modo.value])
 const nomeModo = computed(() => ({ sistema: 'Automático', claro: 'Claro', escuro: 'Escuro' })[modo.value])
+// Rodapé do menu: recolhido = só o ícone, centralizado e sem o padding lateral que estourava a coluna de 4.5rem.
+const botaoRodape = computed(() => (recolhido.value ? 'md:justify-center' : 'md:justify-start md:px-3'))
 const ativo = 'bg-menu-ativo text-menu-fg md:shadow-[inset_3px_0_0_var(--menu-barra)]'
 </script>
 
@@ -54,19 +56,22 @@ const ativo = 'bg-menu-ativo text-menu-fg md:shadow-[inset_3px_0_0_var(--menu-ba
 
       <div class="flex items-center gap-1 md:flex-col md:items-stretch" :class="recolhido ? '' : 'md:gap-1.5'">
         <button type="button" :aria-label="`Modo visual: ${nomeModo}. Toque para alternar`" :title="`Modo visual: ${nomeModo}`"
-          class="flex cursor-pointer items-center justify-center gap-3 rounded-lg border border-menu-linha bg-transparent p-2 text-menu-mudo hover:text-menu-fg md:justify-start md:px-3"
+          class="flex cursor-pointer items-center justify-center gap-3 rounded-lg border border-menu-linha bg-transparent p-2 text-menu-mudo hover:text-menu-fg"
+          :class="botaoRodape"
           @click="alternarModo">
           <component :is="iconeModo" :size="18" :stroke-width="1.75" aria-hidden="true" />
-          <span class="hidden text-sm md:inline" :class="recolhido ? 'md:hidden' : ''">{{ nomeModo }}</span>
+          <span class="text-sm" :class="recolhido ? 'hidden' : 'hidden md:inline'">{{ nomeModo }}</span>
         </button>
         <button type="button" aria-label="Sair" title="Sair"
-          class="flex cursor-pointer items-center justify-center gap-3 rounded-lg border border-menu-linha bg-transparent p-2 text-menu-mudo hover:text-menu-fg md:justify-start md:px-3"
+          class="flex cursor-pointer items-center justify-center gap-3 rounded-lg border border-menu-linha bg-transparent p-2 text-menu-mudo hover:text-menu-fg"
+          :class="botaoRodape"
           @click="logout">
           <LogOut :size="18" :stroke-width="1.75" aria-hidden="true" />
-          <span class="hidden text-sm md:inline" :class="recolhido ? 'md:hidden' : ''">Sair</span>
+          <span class="text-sm" :class="recolhido ? 'hidden' : 'hidden md:inline'">Sair</span>
         </button>
         <button type="button" :aria-label="recolhido ? 'Expandir menu' : 'Recolher menu'" :title="recolhido ? 'Expandir menu' : 'Recolher menu'"
-          class="hidden cursor-pointer items-center justify-center gap-3 rounded-lg border-0 bg-transparent p-2 text-menu-mudo hover:text-menu-fg md:flex md:justify-start md:px-3"
+          class="hidden cursor-pointer items-center justify-center gap-3 rounded-lg border-0 bg-transparent p-2 text-menu-mudo hover:text-menu-fg md:flex"
+          :class="botaoRodape"
           @click="alternarMenu">
           <component :is="recolhido ? PanelLeftOpen : PanelLeftClose" :size="18" :stroke-width="1.75" aria-hidden="true" />
           <span v-if="!recolhido" class="text-sm">Recolher</span>
