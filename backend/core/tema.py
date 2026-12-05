@@ -1,4 +1,4 @@
-﻿import hashlib
+import hashlib
 
 from django.conf import settings
 from django.contrib.auth.hashers import check_password

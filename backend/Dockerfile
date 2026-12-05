@@ -10,4 +10,4 @@ RUN useradd --create-home --uid 10001 appuser \
  && mkdir -p /media \
  && chown -R appuser:appuser /app /media
 USER appuser
-CMD ["sh", "-c", "python manage.py migrate --noinput && gunicorn config.wsgi:application -b 0.0.0.0:8000 --workers 3 --access-logfile -"]
+CMD ["sh", "-c", "python manage.py migrate --noinput && python manage.py createcachetable && gunicorn config.wsgi:application -b 0.0.0.0:8000 --workers 3 --access-logfile -"]

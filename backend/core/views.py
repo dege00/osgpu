@@ -5,7 +5,7 @@ from django.conf import settings
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import connection, transaction
-from django.db.models import Count, F, Max, Sum
+from django.db.models import Count, F, Max, ProtectedError, Sum
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -68,6 +68,15 @@ class ClienteViewSet(LojaViewSet):
     queryset = Cliente.objects.all()
     serializer_class = ClienteSerializer
     search_fields = ["nome", "telefone", "documento"]
+
+    def perform_destroy(self, inst):
+        # OrdemServico.cliente usa PROTECT: sem este tratamento o Django lança ProtectedError (erro 500).
+        try:
+            inst.delete()
+        except ProtectedError:
+            n = OrdemServico.objects.filter(cliente=inst).count()
+            raise ValidationError({"detail": f"Este cliente tem {n} ordem(ns) de serviço e não pode ser excluído. "
+                                             "Exclua as OS dele antes."}) from None
 
 
 class PecaViewSet(LojaViewSet):

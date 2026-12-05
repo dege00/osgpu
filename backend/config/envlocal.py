@@ -1,4 +1,4 @@
-﻿import os
+import os
 
 
 def carregar_env_local(caminho):
