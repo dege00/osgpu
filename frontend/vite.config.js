@@ -20,6 +20,11 @@ export default defineConfig(({ command, mode }) => {
           name: 'OSGPU', short_name: 'OSGPU', lang: 'pt-BR',
           description: 'Gestão para assistência técnica',
           theme_color: '#13201C', background_color: '#F3F4EF', display: 'standalone', start_url: '/',
+          icons: [
+            { src: '/pwa-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+            { src: '/pwa-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+            { src: '/pwa-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+          ],
         },
         workbox: { navigateFallbackDenylist: [/^\/api/, /^\/media/, /^\/admin/] },
       }),

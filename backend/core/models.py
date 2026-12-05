@@ -73,6 +73,9 @@ class Usuario(AbstractUser):
     # Funções liberadas para o usuário (chaves de core/funcoes.py). O cargo é só um rótulo,
     # exceto "admin", que tem todas as funções e é o único que gerencia usuários.
     funcoes = models.JSONField(default=list, blank=True)
+    # Senha errada no login (core/tentativas.py): erros seguidos e até quando precisa esperar.
+    login_falhas = models.PositiveSmallIntegerField(default=0)
+    login_bloqueado_ate = models.DateTimeField(null=True, blank=True)
 
     @property
     def eh_admin(self):

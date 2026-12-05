@@ -43,7 +43,8 @@ async function entrar() {
     setSession({ usuario: await api('/auth/eu/') })
     router.push('/')
   } catch (e) {
-    if (e.status === 429) erro.value = 'Muitas tentativas. Aguarde um minuto e tente de novo.'
+    // 429 do limite por IP vem em inglês do DRF; o do bloqueio por usuário já vem em português (core/tentativas.py).
+    if (e.status === 429 && /throttled/i.test(e.message)) erro.value = 'Muitas tentativas. Aguarde um minuto e tente de novo.'
     else erro.value = e.message === 'No active account found with the given credentials' ? 'Usuário ou senha incorretos.' : e.message
   } finally { carregando.value = false }
 }
