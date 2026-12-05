@@ -72,6 +72,16 @@ if os.getenv("POSTGRES_DB"):
 else:  # desenvolvimento rápido
     DATABASES = {"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": BASE_DIR / "db.sqlite3"}}
 
+# Cache compartilhado entre os workers do Gunicorn. O limite de tentativas (throttle) do
+# DRF guarda as contagens no cache: com o LocMemCache padrão cada worker teria a sua
+# contagem (o "10/min" do login viraria 10 x workers) e tudo zeraria a cada restart.
+# Em produção (PostgreSQL) usa a tabela "django_cache", criada por "manage.py createcachetable"
+# (o Dockerfile roda isso no boot). No desenvolvimento com SQLite fica o cache em memória.
+if os.getenv("POSTGRES_DB"):
+    CACHES = {"default": {"BACKEND": "django.core.cache.backends.db.DatabaseCache", "LOCATION": "django_cache"}}
+else:
+    CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
+
 AUTH_USER_MODEL = "core.Usuario"
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator"},
