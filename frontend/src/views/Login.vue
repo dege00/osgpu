@@ -1,5 +1,5 @@
 <script setup>
-import { computed, reactive, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { Eye, EyeOff } from 'lucide-vue-next'
 import { api, setSession } from '../api'
@@ -20,6 +20,25 @@ const urlVideo = computed(() => {
 })
 const usarVideo = computed(() => !evitarVideo && !videoFalhou.value)
 
+// Toca sozinho, sem botão e em loop. O atributo "muted" do Vue nem sempre vale para a regra de autoplay do navegador,
+// então o código silencia o vídeo e chama play(). Se o navegador ainda bloquear, tenta de novo no primeiro toque.
+const video = ref(null)
+const EVENTOS = ['pointerdown', 'touchstart', 'keydown']
+function tocar() {
+  const v = video.value
+  if (!v) return
+  v.muted = true; v.defaultMuted = true; v.loop = true; v.playsInline = true
+  const p = v.play()
+  if (p && p.catch) p.catch(() => EVENTOS.forEach((e) => window.addEventListener(e, retomar, { once: true, passive: true })))
+}
+function retomar() { video.value?.play().catch(() => {}) }
+function aoVoltar() { if (!document.hidden && video.value?.paused) tocar() }
+onMounted(() => { tocar(); document.addEventListener('visibilitychange', aoVoltar) })
+onBeforeUnmount(() => {
+  document.removeEventListener('visibilitychange', aoVoltar)
+  EVENTOS.forEach((e) => window.removeEventListener(e, retomar))
+})
+
 async function entrar() {
   erro.value = ''; carregando.value = true
   try {
@@ -37,8 +56,9 @@ async function entrar() {
   <div class="lg-pagina">
     <div class="lg-cartao">
       <section class="lg-visual">
-        <video v-if="usarVideo" class="lg-midia" :src="urlVideo" :poster="poster" autoplay muted loop playsinline
-          preload="auto" disablepictureinpicture aria-hidden="true" @error="videoFalhou = true"></video>
+        <video v-if="usarVideo" ref="video" class="lg-midia" :src="urlVideo" :poster="poster" autoplay muted loop playsinline
+          webkit-playsinline preload="auto" disablepictureinpicture disableremoteplayback tabindex="-1"
+          aria-hidden="true" @loadeddata="tocar" @error="videoFalhou = true"></video>
         <img v-else class="lg-midia" :src="poster" alt="" />
         <div class="lg-veu"></div>
         <img class="lg-logo" src="/logo-dukon.png" alt="Dukon" />
@@ -76,7 +96,10 @@ async function entrar() {
   padding: 6px; background: #080B0A; border-radius: 32px; box-shadow: 0 24px 60px rgb(16 24 40 / .22);
 }
 .lg-visual { position: relative; overflow: hidden; border-radius: 26px 0 0 26px; background: #000 }
-.lg-midia { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover }
+.lg-midia { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none }
+/* Nunca mostrar botão de play nem controles do navegador sobre o vídeo (iPhone, Android e computador). */
+.lg-midia::-webkit-media-controls, .lg-midia::-webkit-media-controls-start-playback-button,
+.lg-midia::-webkit-media-controls-panel, .lg-midia::-webkit-media-controls-overlay-play-button { display: none !important; -webkit-appearance: none; opacity: 0 }
 .lg-veu { position: absolute; inset: 0; background: linear-gradient(to top, rgb(0 0 0 / .7), transparent 50%), linear-gradient(to bottom, rgb(0 0 0 / .4), transparent 28%) }
 .lg-logo { position: absolute; top: 1.5rem; left: 1.75rem; height: 40px; width: auto }
 .lg-nome { position: absolute; left: 1.75rem; bottom: 1.75rem; margin: 0; color: #fff; font: 700 clamp(1.7rem, 3.4vw, 2.7rem)/1.05 var(--font-titulo); letter-spacing: -.02em }
