@@ -49,17 +49,18 @@ class TemaApiTest(APITestCase):
         self.assertNotIn("malicioso", caminho)
         self.assertTrue((Path(MEDIA_TEMP) / caminho.removeprefix("/media/")).exists())
 
-    def test_upload_de_video_com_extensao_perigosa_e_recusado(self):
-        video = SimpleUploadedFile("x.html", b"<script>alert(1)</script>", content_type="text/html")
-        r = self.client.patch("/api/tema/", {"login_video": video}, format="multipart")
-        self.assertEqual(r.status_code, 400)
-        self.assertIn("login_video", r.data)
+    def test_tela_de_login_nao_e_mais_personalizavel(self):
+        video = SimpleUploadedFile("x.mp4", b"nada", content_type="video/mp4")
+        r = self.client.patch("/api/tema/", {"login_video": video, "login_fundo_tipo": "video"}, format="multipart")
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(set(r.data), {"logo", "cor_menu", "cor_destaque"})
+        self.assertFalse((Path(MEDIA_TEMP) / "tema").exists() and any(Path(MEDIA_TEMP, "tema").glob("*.mp4")))
 
     def test_erro_de_validacao_nao_apaga_midia_antiga(self):
         r = self.client.patch("/api/tema/", {"logo": imagem_png()}, format="multipart")
         self.assertEqual(r.status_code, 200, r.data)
         antigo = r.data["logo"]
-        r = self.client.patch("/api/tema/", {"login_fundo_tipo": "imagem"}, format="multipart")
+        r = self.client.patch("/api/tema/", {"logo": imagem_png(), "cor_menu": "vermelho"}, format="multipart")
         self.assertEqual(r.status_code, 400)
         self.assertTrue((Path(MEDIA_TEMP) / antigo.removeprefix("/media/")).exists())
         self.assertEqual(Tema.carregar().logo.name, antigo.removeprefix("/media/"))

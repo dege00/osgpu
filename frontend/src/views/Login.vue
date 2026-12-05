@@ -1,23 +1,40 @@
 <script setup>
-import { computed, reactive, ref } from 'vue'
+import { onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { Eye, EyeOff } from 'lucide-vue-next'
 import { api, setSession } from '../api'
-import { tema, urlTema } from '../composables/useTema'
 const router = useRouter()
-const erro = ref(''), carregando = ref(false)
+const erro = ref(''), carregando = ref(false), verSenha = ref(false)
 const f = reactive({ username: '', senha: '' })
 
-// Fundo da tela de login (definido no painel de tema). O vídeo não carrega com "economia de dados" ou "menos animação".
+// Vídeo do login: sempre o da Dukon (versão leve no celular). Não é personalizável pelo painel de tema.
+// Com "economia de dados" ou "menos animação", mostra só a imagem parada.
 const evitarVideo = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || navigator.connection?.saveData === true
+const celular = window.matchMedia?.('(max-width: 767px)').matches
 const videoFalhou = ref(false)
-const urlVideo = computed(() => urlTema(tema.login_video))
-const usarVideo = computed(() => tema.login_fundo_tipo === 'video' && urlVideo.value && !evitarVideo && !videoFalhou.value)
-const fundo = computed(() => {
-  const estilo = { backgroundColor: tema.login_cor }
-  const imagem = urlTema(tema.login_imagem)
-  if (tema.login_fundo_tipo === 'imagem' && imagem) Object.assign(estilo, { backgroundImage: `url("${imagem}")`, backgroundSize: 'cover', backgroundPosition: 'center' })
-  return estilo
+const poster = '/login-dukon-poster.jpg'
+const urlVideo = celular ? '/login-dukon-leve.mp4' : '/login-dukon.mp4'
+const usarVideo = () => !evitarVideo && !videoFalhou.value
+
+// Toca sozinho, sem botão e em loop. O atributo "muted" do Vue nem sempre vale para a regra de autoplay do navegador,
+// então o código silencia o vídeo e chama play(). Se o navegador ainda bloquear, tenta de novo no primeiro toque.
+const video = ref(null), tocando = ref(false)
+const EVENTOS = ['pointerdown', 'touchstart', 'keydown']
+function tocar() {
+  const v = video.value
+  if (!v) return
+  v.muted = true; v.defaultMuted = true; v.loop = true; v.playsInline = true
+  const p = v.play()
+  if (p && p.catch) p.catch(() => EVENTOS.forEach((e) => window.addEventListener(e, retomar, { once: true, passive: true })))
+}
+function retomar() { video.value?.play().catch(() => {}) }
+function aoVoltar() { if (!document.hidden && video.value?.paused) tocar() }
+onMounted(() => { tocar(); document.addEventListener('visibilitychange', aoVoltar) })
+onBeforeUnmount(() => {
+  document.removeEventListener('visibilitychange', aoVoltar)
+  EVENTOS.forEach((e) => window.removeEventListener(e, retomar))
 })
+
 async function entrar() {
   erro.value = ''; carregando.value = true
   try {
@@ -32,15 +49,95 @@ async function entrar() {
 }
 </script>
 <template>
-  <div class="login-pagina" :class="[`v-${tema.caixa_vertical}`, `h-${tema.caixa_horizontal}`]" :style="fundo">
-    <video v-if="usarVideo" class="login-video" :src="urlVideo" autoplay muted loop playsinline preload="metadata"
-      disablepictureinpicture aria-hidden="true" @error="videoFalhou = true"></video>
-    <form class="card caixa login-caixa" :style="{ '--caixa-op': tema.caixa_opacidade / 100 }" @submit.prevent="entrar">
-      <h1>Entrar</h1>
-      <div v-if="erro" class="erro" role="alert">{{ erro }}</div>
-      <label>Usuário<input v-model="f.username" autocomplete="username" required /></label>
-      <label>Senha<input v-model="f.senha" type="password" autocomplete="current-password" required /></label>
-      <button class="btn" style="width:100%" :disabled="carregando">Entrar</button>
-    </form>
+  <div class="lg-pagina">
+    <div class="lg-cartao">
+      <section class="lg-visual">
+        <img class="lg-midia" :src="poster" alt="" />
+        <video v-if="usarVideo()" ref="video" class="lg-midia lg-video" :class="{ 'lg-visivel': tocando }" :src="urlVideo" autoplay muted loop
+          playsinline webkit-playsinline preload="auto" disablepictureinpicture disableremoteplayback tabindex="-1"
+          aria-hidden="true" @playing="tocando = true" @loadeddata="tocar" @error="videoFalhou = true"></video>
+        <div class="lg-veu"></div>
+        <img class="lg-logo" src="/logo-dukon.png" alt="Dukon" />
+        <p class="lg-nome"><span>System</span>OSDukon</p>
+      </section>
+
+      <form class="lg-form" @submit.prevent="entrar">
+        <h1>Entrar</h1>
+        <p class="lg-sub">Acesse o painel da sua assistência.</p>
+        <div v-if="erro" class="erro" role="alert">{{ erro }}</div>
+        <label>Usuário<input v-model="f.username" autocomplete="username" required /></label>
+        <label for="lg-senha">Senha</label>
+        <div class="lg-senha">
+          <input id="lg-senha" v-model="f.senha" :type="verSenha ? 'text' : 'password'" autocomplete="current-password" required />
+          <button type="button" class="lg-olho" :aria-label="verSenha ? 'Ocultar senha' : 'Mostrar senha'" @click="verSenha = !verSenha">
+            <component :is="verSenha ? EyeOff : Eye" :size="18" :stroke-width="1.75" aria-hidden="true" />
+          </button>
+        </div>
+        <button class="lg-botao" :disabled="carregando">{{ carregando ? 'Entrando…' : 'Entrar' }}</button>
+      </form>
+    </div>
   </div>
 </template>
+
+<style>
+/* Tela de login: vídeo à esquerda (computador) ou no topo (celular), formulário em painel. */
+.lg-pagina {
+  min-height: 100dvh; display: grid; place-items: center; padding: 2rem;
+  background: radial-gradient(circle at 18% 12%, #ffffff, #E7EAEE 70%);
+}
+:root.dark .lg-pagina { background: #0A0E0C }
+.lg-cartao {
+  width: min(1080px, 100%); height: min(620px, calc(100dvh - 4rem)); display: grid; grid-template-columns: 1.3fr 1fr;
+  padding: 6px; background: #080B0A; border-radius: 32px; box-shadow: 0 24px 60px rgb(16 24 40 / .22);
+}
+.lg-visual { position: relative; overflow: hidden; border-radius: 26px 0 0 26px; background: #000 }
+.lg-midia { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none }
+/* O vídeo fica invisível até começar a tocar: se o aparelho bloquear o autoplay (ex.: iPhone no modo de economia de bateria),
+   o usuário vê só a imagem parada e nunca o botão de play do navegador. */
+.lg-video { opacity: 0; transition: opacity .6s ease }
+.lg-video.lg-visivel { opacity: 1 }
+/* Nunca mostrar botão de play nem controles do navegador sobre o vídeo (iPhone, Android e computador). */
+.lg-midia::-webkit-media-controls, .lg-midia::-webkit-media-controls-start-playback-button,
+.lg-midia::-webkit-media-controls-panel, .lg-midia::-webkit-media-controls-overlay-play-button { display: none !important; -webkit-appearance: none }
+.lg-veu { position: absolute; inset: 0; background: linear-gradient(to top, rgb(0 0 0 / .7), transparent 50%), linear-gradient(to bottom, rgb(0 0 0 / .4), transparent 28%) }
+.lg-logo { position: absolute; top: 1.5rem; left: 1.75rem; height: 40px; width: auto }
+.lg-nome { position: absolute; left: 1.75rem; bottom: 1.75rem; margin: 0; color: #fff; font: 700 clamp(1.7rem, 3.4vw, 2.7rem)/1.05 var(--font-titulo); letter-spacing: -.02em }
+.lg-nome span { display: block; font-weight: 400; font-size: .5em; letter-spacing: .08em; opacity: .8; margin-bottom: .35em }
+.lg-form {
+  position: relative; z-index: 1; margin-left: -26px; border-radius: 26px; background: var(--card); color: var(--ink);
+  padding: 2.5rem 2.75rem; display: flex; flex-direction: column; justify-content: center; min-width: 0;
+}
+.lg-form h1 { font-size: 2rem; margin: 0 0 .25rem; letter-spacing: -.02em }
+.lg-sub { margin: 0 0 1.5rem; color: var(--mudo); font-size: .95rem }
+.lg-form label { margin-bottom: 1rem }
+.lg-form input {
+  height: 48px; margin-top: .35rem; padding: 0 1rem; border: 1px solid transparent; border-radius: 14px;
+  background: #EEF0F3; color: var(--ink);
+}
+:root.dark .lg-form input { background: #1E2824 }
+.lg-form input:focus { outline: none; border-color: var(--acento); box-shadow: 0 0 0 3px color-mix(in srgb, var(--acento) 25%, transparent) }
+.lg-senha { position: relative; margin-bottom: 1rem }
+.lg-form label[for=lg-senha] { margin-bottom: 0 }
+.lg-senha input { padding-right: 3rem }
+.lg-olho { position: absolute; right: .35rem; top: calc(.35rem + 4px); width: 40px; height: 40px; display: grid; place-items: center; border: 0; background: none; color: var(--mudo); cursor: pointer; border-radius: 10px }
+.lg-olho:hover { color: var(--ink) }
+.lg-botao {
+  margin-top: .5rem; height: 50px; border: 0; border-radius: 14px; cursor: pointer; font: 600 1rem var(--font);
+  background: #0B0F0E; color: #fff;
+}
+:root.dark .lg-botao { background: #E8EEEB; color: #0E1311 }
+.lg-botao:disabled { opacity: .6; cursor: wait }
+
+@media (max-width: 767px) {
+  .lg-pagina { display: block; padding: 0; background: #000 }
+  .lg-cartao { display: flow-root; position: relative; width: 100%; height: auto; min-height: 100dvh; padding: 0; border-radius: 0; box-shadow: none; background: #000 }
+  .lg-visual { position: absolute; inset: 0 0 auto 0; height: 46dvh; border-radius: 0 }
+  .lg-logo { top: 1.1rem; left: 1.25rem; height: 32px }
+  .lg-nome { left: 1.25rem; bottom: calc(8dvh + 1.1rem); font-size: 2rem }
+  .lg-form {
+    margin: 38dvh 0 0; border-radius: 28px 28px 0 0; min-height: 62dvh; justify-content: flex-start;
+    padding: 1.75rem 1.5rem calc(1.5rem + env(safe-area-inset-bottom));
+  }
+}
+@media (max-height: 560px) and (min-width: 768px) { .lg-form { padding-block: 1.25rem } }
+</style>

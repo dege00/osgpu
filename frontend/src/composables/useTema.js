@@ -1,23 +1,24 @@
-// Tema global do sistema (logo, cores e tela de login). Leitura pública; escrita só pelo painel com senha.
+// Tema global do sistema (logo e cores; a tela de login tem visual fixo). Leitura pública; escrita só pelo painel com senha.
 import { reactive } from 'vue'
 import { hexValido, PADRAO_TEMA, VARIAVEIS, variaveisDoTema } from '../utils/cores'
 
 const CHAVE_CACHE = 'tema_cache'
-const CAMPOS_COR = ['cor_menu', 'cor_destaque', 'login_cor']
+const CAMPOS_COR = ['cor_menu', 'cor_destaque']
 
 export const tema = reactive({ ...PADRAO_TEMA })   // estado vivo (inclui a prévia do painel)
 export const painel = reactive({ aberto: false })
 let salvo = { ...PADRAO_TEMA }                      // último estado confirmado pelo servidor
 
-export const TAMANHO_MAX = { logo: 2, login_imagem: 10, login_video: 10 }   // em MB
+export const TAMANHO_MAX = { logo: 2 }   // em MB
 
 /** Só aceita mídia do próprio servidor (ou prévia local); nunca uma URL externa. */
 export const urlTema = (u) => (typeof u === 'string' && (u.startsWith('/media/') || u.startsWith('blob:')) ? u : '')
 
 function limpar(dados) {
-  const t = { ...PADRAO_TEMA, ...dados }
+  const t = { ...PADRAO_TEMA }
+  for (const c of Object.keys(PADRAO_TEMA)) if (dados?.[c] !== undefined) t[c] = dados[c]
   for (const c of CAMPOS_COR) if (!hexValido(t[c])) t[c] = PADRAO_TEMA[c]
-  for (const c of ['logo', 'login_imagem', 'login_video']) t[c] = urlTema(t[c])
+  t.logo = urlTema(t.logo)
   return t
 }
 
