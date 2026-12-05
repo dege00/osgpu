@@ -1,2 +1,5 @@
 # Scripts shell precisam de fim de linha LF mesmo em máquinas Windows
 *.sh text eol=lf
+
+# Todo texto com fim de linha LF no repositório (evita CRLF vindo do Windows)
+* text=auto eol=lf

@@ -1,6 +1,12 @@
-# HTTPS automático (Let's Encrypt). Defina DOMINIO no .env, por exemplo: DOMINIO=sistema.seudominio.com.br
-# Sem DOMINIO, sobe em https://localhost com certificado local, útil para testar.
-{$DOMINIO:localhost} {
+# Só HTTPS. O Caddy emite o certificado (Let's Encrypt) para o domínio sozinho;
+# o DNS de osgpu.dukon.tech precisa apontar para a VPS.
+osgpu.dukon.tech {
 	encode gzip
 	reverse_proxy web:80
+}
+
+# Porta 80: nenhum conteúdo, só redireciona para HTTPS.
+# (O desafio ACME do Let's Encrypt continua funcionando: o Caddy o atende antes destas rotas.)
+:80 {
+	redir https://{host}{uri} permanent
 }
