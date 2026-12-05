@@ -15,7 +15,7 @@ export default defineConfig(({ command, mode }) => {
       VitePWA({
         registerType: 'autoUpdate',
         manifest: {
-          name: 'Assistec', short_name: 'Assistec', lang: 'pt-BR',
+          name: 'OSGPU', short_name: 'OSGPU', lang: 'pt-BR',
           description: 'Gestão para assistência técnica',
           theme_color: '#13201C', background_color: '#F3F4EF', display: 'standalone', start_url: '/',
         },
