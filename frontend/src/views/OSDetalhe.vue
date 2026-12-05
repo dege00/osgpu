@@ -278,7 +278,7 @@ const linkPublico = computed(() => os.value ? `${location.origin}/r/${os.value.t
   </div>
 </template>
 <style scoped>
-.foto-item { width: 11rem; padding: .5rem; border: 1px solid var(--linha); border-radius: 10px; background: #fff }
+.foto-item { width: 11rem; padding: .5rem; border: 1px solid var(--linha); border-radius: 10px; background: var(--card) }
 .foto-topo { position: relative }
 .foto-item img { width: 100%; height: 8rem; object-fit: cover; border-radius: 8px; border: 1px solid var(--linha) }
 .foto-item label { display: block; margin-top: .4rem; font-size: .8rem }
@@ -287,5 +287,5 @@ const linkPublico = computed(() => os.value ? `${location.origin}/r/${os.value.t
 .foto-item .chip { margin-top: .5rem }
 .icone-visivel { position: absolute; top: .3rem; right: .3rem; padding: 3px; border-radius: 50%; background: rgba(255, 255, 255, .92); color: #14543B }
 .dica-camera { flex-basis: 100%; font-size: .75rem }
-.checklist-texto { white-space: pre-line; padding: .6rem .75rem; border: 1px solid var(--linha); border-radius: 8px; background: #fff }
+.checklist-texto { white-space: pre-line; padding: .6rem .75rem; border: 1px solid var(--linha); border-radius: 8px; background: var(--card) }
 </style>

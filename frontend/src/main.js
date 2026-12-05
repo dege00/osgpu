@@ -2,7 +2,9 @@ import { createApp } from 'vue'
 import { createRouter, createWebHistory } from 'vue-router'
 import App from './App.vue'
 import { atualizarUsuario, auth, pode } from './api'
+import './tailwind.css'
 import './style.css'
+import { iniciarModoVisual } from './composables/useModoVisual'
 import { iniciarTema } from './composables/useTema'
 
 const routes = [
@@ -28,6 +30,7 @@ router.beforeEach((to) => {
   if (to.meta.admin && auth.user?.cargo !== 'admin') return '/'
   if (to.meta.funcao && !pode(to.meta.funcao)) return '/'
 })
+iniciarModoVisual()
 iniciarTema()   // aplica o tema salvo (cache) já na primeira pintura e atualiza pelo servidor
 // Busca as funções atuais antes de montar: as rotas protegidas dependem delas.
 ;(async () => {
