@@ -81,4 +81,6 @@ watch(() => props.categoria, () => carregar(false))
 .nome-item { min-width: 10rem; flex: 1 1 10rem }
 .opcoes { display: flex; gap: .5rem }
 .opcoes .resposta { min-width: 64px; min-height: 44px }
+/* Resposta marcada na mesma cor do botão "Abrir OS" (destaque do tema), em vez do escuro do menu. */
+.opcoes .resposta.on { background: var(--acento); color: var(--acento-fg); border-color: var(--acento) }
 </style>
