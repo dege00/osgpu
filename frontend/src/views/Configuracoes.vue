@@ -1,6 +1,6 @@
 <script setup>
-import { onMounted, reactive, ref } from 'vue'
-import { api, setSession } from '../api'
+import { computed, onMounted, reactive, ref } from 'vue'
+import { api, auth, setSession } from '../api'
 import { urlMidia } from '../utils/midia'
 
 const f = reactive({ nome: '', telefone: '', documento: '', endereco: '', termo_garantia: '' })
@@ -11,6 +11,7 @@ const senha = reactive({ atual: '', nova: '', confirma: '' })
 const senhaErro = ref(''), senhaMsg = ref(''), trocando = ref(false)
 
 const exportando = ref(''), exportarErro = ref('')
+const ehAdmin = computed(() => auth.user?.cargo === 'admin')
 
 async function carregar() {
   try {
@@ -79,11 +80,12 @@ async function exportar(tipo) {
 </script>
 
 <template>
-  <h1>Configurações da assistência</h1>
+  <h1>{{ ehAdmin ? 'Configurações da assistência' : 'Minha conta' }}</h1>
   <div v-if="erro" class="erro" role="alert">{{ erro }}</div>
   <div v-if="msg" class="card" role="status">{{ msg }}</div>
 
-  <form class="card" @submit.prevent="salvar">
+  <!-- Técnico e atendente veem só "Minha senha"; o resto é do administrador (o backend também bloqueia). -->
+  <form v-if="ehAdmin" class="card" @submit.prevent="salvar">
     <h2>Dados que aparecem na OS e no PDF</h2>
     <label>Nome da assistência<input v-model="f.nome" required /></label>
     <div class="linha2">
@@ -111,7 +113,7 @@ async function exportar(tipo) {
     <button class="btn" :disabled="trocando">{{ trocando ? 'Alterando…' : 'Alterar senha' }}</button>
   </form>
 
-  <section class="card">
+  <section v-if="ehAdmin" class="card">
     <h2>Exportar dados</h2>
     <p class="mudo">Baixe uma planilha Excel (.xlsx) com os dados da sua assistência.</p>
     <div v-if="exportarErro" class="erro" role="alert">{{ exportarErro }}</div>

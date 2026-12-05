@@ -310,8 +310,11 @@ class FinanceiroEAjustesParaTodos(BaseTeste):
         self.assertEqual(self.client.get("/api/lancamentos/resumo/").status_code, 200)
         self.assertEqual(self.client.delete(f"/api/lancamentos/{r.data['id']}/").status_code, 204)
 
-    def test_atendente_edita_dados_da_loja(self):
+    def test_atendente_nao_edita_dados_da_loja_mas_troca_a_senha(self):
         self.autenticar(self.atendente)
         r = self.client.patch("/api/auth/eu/", {"nome": "Assistência Nova"}, format="json")
+        self.assertEqual(r.status_code, 403)
+        self.assertEqual(self.client.get("/api/auth/eu/").data["loja"]["nome"], "Loja A")
+        r = self.client.post("/api/auth/trocar-senha/", {"senha_atual": "SenhaForte123", "nova_senha": "OutraSenha456"},
+                             format="json")
         self.assertEqual(r.status_code, 200, r.data)
-        self.assertEqual(self.client.get("/api/auth/eu/").data["loja"]["nome"], "Assistência Nova")

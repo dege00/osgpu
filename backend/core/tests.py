@@ -513,12 +513,13 @@ class ConfiguracaoLojaTest(BaseTeste):
         eu = self.client.get("/api/auth/eu/")
         self.assertTrue(eu.data["loja"]["logo"].startswith("/media/logos/"))
 
-    def test_atendente_edita_loja(self):
-        self.autenticar(self.atendente)
-        r = self.client.patch("/api/auth/eu/", {"nome": "Atualizada"}, format="json")
-        self.assertEqual(r.status_code, 200, r.data)
+    def test_atendente_e_tecnico_nao_editam_loja(self):
+        for usuario in (self.atendente, self.tecnico):
+            self.autenticar(usuario)
+            r = self.client.patch("/api/auth/eu/", {"nome": "Atualizada"}, format="json")
+            self.assertEqual(r.status_code, 403)
         self.loja.refresh_from_db()
-        self.assertEqual(self.loja.nome, "Atualizada")
+        self.assertEqual(self.loja.nome, "Loja A")
 
 
 @override_settings(MEDIA_ROOT=MEDIA_TEST)
@@ -788,11 +789,11 @@ class ExportacaoTest(BaseTeste):
         self.assertEqual(float(ws["D2"].value), 100.0)
         self.assertIn("R$", ws["C2"].number_format)
 
-    def test_nao_admin_tambem_exporta(self):
+    def test_so_admin_exporta(self):
         for usuario in (self.atendente, self.tecnico):
             self.autenticar(usuario)
-            self.assertEqual(self.client.get("/api/exportar/clientes/").status_code, 200)
-            self.assertEqual(self.client.get("/api/exportar/pecas/").status_code, 200)
+            self.assertEqual(self.client.get("/api/exportar/clientes/").status_code, 403)
+            self.assertEqual(self.client.get("/api/exportar/pecas/").status_code, 403)
 
     def test_loja_b_nao_ve_dados_da_loja_a(self):
         Cliente.objects.create(loja=self.loja, nome="So da A")

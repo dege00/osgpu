@@ -443,7 +443,7 @@ class TrocarSenha(APIView):
 
 
 class ExportarClientes(APIView):
-    permission_classes = [TemLoja]
+    permission_classes = [SoAdmin]
 
     def get(self, request):
         wb = exportar_clientes(request.user.loja)
@@ -451,7 +451,7 @@ class ExportarClientes(APIView):
 
 
 class ExportarPecas(APIView):
-    permission_classes = [TemLoja]
+    permission_classes = [SoAdmin]
 
     def get(self, request):
         wb = exportar_pecas(request.user.loja)
@@ -467,6 +467,8 @@ class Eu(APIView):
     def patch(self, request):
         if not request.user.loja:
             return Response(status=403)
+        if not request.user.eh_admin:  # técnico e atendente só trocam a própria senha
+            raise PermissionDenied("Só o administrador altera os dados da loja.")
         s = LojaSerializer(request.user.loja, data=request.data, partial=True, context={"request": request})
         s.is_valid(raise_exception=True)
         s.save()
