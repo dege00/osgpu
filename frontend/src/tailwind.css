@@ -1,0 +1,27 @@
+/* Tailwind v4 sem o "preflight" (reset): as telas antigas continuam como estão enquanto migramos uma por vez. */
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+
+/* Modo escuro pela classe .dark no <html> (ver useModoVisual.js). */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Cores do sistema como utilitários (bg-card, text-mudo...). Os valores vêm das variáveis CSS do style.css,
+   as mesmas que o painel secreto de tema troca. */
+@theme inline {
+  --color-fundo: var(--paper);
+  --color-card: var(--card);
+  --color-linha: var(--linha);
+  --color-texto: var(--ink);
+  --color-mudo: var(--mudo);
+  --color-acento: var(--acento);
+  --color-acento-fg: var(--acento-fg);
+  --color-acento-texto: var(--acento-texto);
+  --color-menu: var(--menu-bg);
+  --color-menu-fg: var(--menu-fg);
+  --color-menu-mudo: var(--menu-fg-mudo);
+  --color-menu-linha: var(--menu-linha);
+  --color-menu-ativo: var(--menu-ativo-bg);
+  --color-menu-barra: var(--menu-barra);
+  --font-sans: var(--font);
+}

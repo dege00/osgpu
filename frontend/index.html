@@ -6,9 +6,17 @@
     <meta name="theme-color" content="#13201C" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=Public+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
     <!-- Sem ícone na aba: evita o pedido de /favicon.ico. Os ícones do PWA (192, 512, maskable) entram quando a logo chegar. -->
     <link rel="icon" href="data:," />
+    <script>
+      // Aplica o modo claro/escuro antes da primeira pintura, para a tela não piscar.
+      try {
+        var m = localStorage.getItem('modo_visual') || 'sistema';
+        var escuro = m === 'escuro' || (m === 'sistema' && matchMedia('(prefers-color-scheme: dark)').matches);
+        if (escuro) document.documentElement.classList.add('dark');
+      } catch (e) {}
+    </script>
     <title>OSGPU</title>
   </head>
   <body><div id="app"></div><script type="module" src="/src/main.js"></script></body>
