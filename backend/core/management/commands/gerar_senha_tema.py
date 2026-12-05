@@ -1,4 +1,4 @@
-﻿import getpass
+import getpass
 from pathlib import Path
 
 from django.conf import settings
