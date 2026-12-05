@@ -17,7 +17,7 @@ const abas = computed(() => [
 <template>
   <div v-if="logado" class="shell">
     <aside class="side">
-      <div class="marca"><LogoSecreta :tamanho="60" /><span>{{ auth.user?.loja?.nome || 'Assistec' }}</span></div>
+      <div class="marca"><LogoSecreta :tamanho="60" /><span>{{ auth.user?.loja?.nome || 'OSGPU' }}</span></div>
       <nav>
         <RouterLink v-for="a in abas" :key="a.to" :to="a.to" class="aba">{{ a.t }}</RouterLink>
       </nav>
