@@ -79,6 +79,15 @@ const ativo = 'bg-menu-ativo text-menu-fg md:shadow-[inset_3px_0_0_var(--menu-ba
       </div>
     </aside>
 
+    <!-- Barra do topo só no celular: logo da loja + nome; no computador some (md:hidden). -->
+    <header
+      class="no-print sticky top-0 z-10 flex items-center gap-3 border-b border-menu-linha bg-menu px-3 pb-2 pt-[calc(0.5rem+env(safe-area-inset-top))] text-menu-fg md:hidden">
+      <LogoSecreta :tamanho="30" />
+      <span class="min-w-0 truncate text-sm font-bold" :title="auth.user?.loja?.nome || 'OSGPU'">
+        {{ auth.user?.loja?.nome || 'OSGPU' }}
+      </span>
+    </header>
+
     <main class="mx-auto w-full max-w-[1100px] p-4 pb-24 md:p-6 print:max-w-none print:p-0"><RouterView /></main>
   </div>
   <RouterView v-else />
