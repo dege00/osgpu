@@ -10,7 +10,7 @@ from PIL import Image
 from rest_framework.test import APITestCase
 
 from .apelidos import erro_apelido
-from .models import Loja, TemaLoja
+from .models import Loja, TemaLoja, Usuario
 
 MEDIA_TEMP = tempfile.mkdtemp(prefix="assistec-loja-publica-")
 
@@ -104,3 +104,25 @@ class LojaPublicaTest(APITestCase):
             Loja(nome="Duplicada", slug="arthurgpu").full_clean()
         with self.assertRaises(DjangoValidationError):
             Loja(nome="Reservada", slug="login").full_clean()
+
+class EuIdentidadeTest(APITestCase):
+    def setUp(self):
+        self.loja = Loja.objects.create(nome="Dukon", slug="dukon")
+        self.usuario = Usuario.objects.create_user("ana", password="SenhaForte123", loja=self.loja, cargo="admin")
+        self.client.force_authenticate(user=self.usuario)
+
+    def test_eu_traz_slug_e_tema_nulo(self):
+        r = self.client.get("/api/auth/eu/")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.data["loja"]["slug"], "dukon")
+        self.assertIsNone(r.data["loja"]["tema"])
+
+    def test_eu_traz_cores_do_tema_da_loja(self):
+        TemaLoja.objects.create(loja=self.loja, cor_menu="#010203", cor_destaque="#040506")
+        r = self.client.get("/api/auth/eu/")
+        self.assertEqual(r.data["loja"]["tema"], {"cor_menu": "#010203", "cor_destaque": "#040506"})
+
+    def test_slug_nao_pode_ser_alterado_pelo_endpoint(self):
+        self.client.patch("/api/auth/eu/", {"loja": {"slug": "hack"}}, format="json")
+        self.loja.refresh_from_db()
+        self.assertEqual(self.loja.slug, "dukon")

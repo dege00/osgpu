@@ -42,10 +42,18 @@ class OcultaCustos:
 
 class LojaSerializer(serializers.ModelSerializer):
     logo = ImagemLimitada(required=False, allow_null=True)
+    slug = serializers.ReadOnlyField()
+    tema = serializers.SerializerMethodField()
 
     class Meta:
         model = Loja
-        fields = ["id", "nome", "telefone", "documento", "endereco", "termo_garantia", "logo"]
+        fields = ["id", "nome", "telefone", "documento", "endereco", "termo_garantia", "logo", "slug", "tema"]
+
+    def get_tema(self, loja):
+        tema = getattr(loja, "tema", None)
+        if not tema:
+            return None
+        return {"cor_menu": tema.cor_menu, "cor_destaque": tema.cor_destaque}
 
     def validate_logo(self, arquivo):
         validar_imagem(arquivo)
