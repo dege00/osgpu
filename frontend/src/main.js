@@ -21,6 +21,7 @@ const routes = [
   { path: '/financeiro', component: () => import('./views/Financeiro.vue'), meta: { funcao: 'financeiro.ver' } },
   { path: '/usuarios', component: () => import('./views/Usuarios.vue'), meta: { admin: true } },
   { path: '/configuracoes', component: () => import('./views/Configuracoes.vue') },
+  { path: '/:slug', component: () => import('./views/LoginLoja.vue'), meta: { publico: true } },
   { path: '/:pathMatch(.*)*', redirect: '/' },
 ]
 const router = createRouter({ history: createWebHistory(), routes })
