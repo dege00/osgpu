@@ -46,6 +46,15 @@ def caminho_logo(instance, filename):
     return f"logos/{uuid.uuid4().hex}{_extensao_segura(filename)}"
 
 
+def caminho_login_imagem(instance, filename):
+    return f"tema_loja/imagem/{uuid.uuid4().hex}{_extensao_segura(filename)}"
+
+
+def caminho_login_video(instance, filename):
+    extensao = os.path.splitext(filename or "")[1].lower()
+    return f"tema_loja/video/{uuid.uuid4().hex}{extensao if extensao in {'.mp4', '.webm', '.ogv'} else '.mp4'}"
+
+
 class Loja(models.Model):
     """Cada assistência técnica = 1 loja (multiempresa / SaaS)."""
     nome = models.CharField(max_length=120)
@@ -75,6 +84,18 @@ class Loja(models.Model):
 
     def __str__(self):
         return self.nome
+
+
+class TemaLoja(models.Model):
+    """Identidade visual opcional de uma loja (login e cores). Sem ele, vale o tema global."""
+    loja = models.OneToOneField(Loja, on_delete=models.CASCADE, related_name="tema")
+    cor_menu = models.CharField(max_length=7, blank=True, default="")
+    cor_destaque = models.CharField(max_length=7, blank=True, default="")
+    login_imagem = models.ImageField(upload_to=caminho_login_imagem, blank=True, null=True)
+    login_video = models.FileField(upload_to=caminho_login_video, blank=True, null=True)
+
+    def __str__(self):
+        return f"Tema de {self.loja}"
 
 
 class Usuario(AbstractUser):
