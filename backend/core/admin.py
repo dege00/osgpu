@@ -1,13 +1,13 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 
-from .models import Cliente, FotoOS, HistoricoStatus, ItemChecklist, ItemOS, Lancamento, Loja, OrdemServico, Peca, Servico, Usuario
+from .models import Cliente, FotoOS, HistoricoStatus, ItemChecklist, ItemOS, Lancamento, Loja, OrdemServico, Peca, Servico, TemaLoja, Usuario
 
 
 @admin.register(Loja)
 class LojaAdmin(admin.ModelAdmin):
-    list_display = ["nome", "telefone", "documento", "criado_em"]
-    search_fields = ["nome", "documento"]
+    list_display = ["nome", "slug", "telefone", "documento", "criado_em"]
+    search_fields = ["nome", "slug", "documento"]
 
 
 @admin.register(Usuario)
@@ -22,5 +22,5 @@ class UsuarioAdmin(BaseUserAdmin):
     )
 
 
-for m in (Cliente, Peca, Servico, ItemChecklist, OrdemServico, ItemOS, FotoOS, Lancamento, HistoricoStatus):
+for m in (Cliente, Peca, Servico, ItemChecklist, OrdemServico, ItemOS, FotoOS, Lancamento, HistoricoStatus, TemaLoja):
     admin.site.register(m)

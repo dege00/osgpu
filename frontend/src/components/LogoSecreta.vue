@@ -1,9 +1,10 @@
 <script setup>
 import { computed } from 'vue'
-import { painel, tema, urlTema } from '../composables/useTema'
+import { identidadeLoja, painel, tema, urlTema } from '../composables/useTema'
 
 defineProps({ tamanho: { type: Number, default: 30 } })
-const src = computed(() => urlTema(tema.logo) || '/icone-osgpu.png')
+// Ordem: logo da loja -> logo do tema global -> ícone padrão.
+const src = computed(() => urlTema(identidadeLoja.logo) || urlTema(tema.logo) || '/icone-osgpu.png')
 
 // Três cliques rápidos (até 0,8 s) abrem o painel de personalização. Nada indica que a logo é clicável.
 let cliques = []

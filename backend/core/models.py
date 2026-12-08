@@ -46,9 +46,20 @@ def caminho_logo(instance, filename):
     return f"logos/{uuid.uuid4().hex}{_extensao_segura(filename)}"
 
 
+def caminho_login_imagem(instance, filename):
+    return f"tema_loja/imagem/{uuid.uuid4().hex}{_extensao_segura(filename)}"
+
+
+def caminho_login_video(instance, filename):
+    extensao = os.path.splitext(filename or "")[1].lower()
+    return f"tema_loja/video/{uuid.uuid4().hex}{extensao if extensao in {'.mp4', '.webm', '.ogv'} else '.mp4'}"
+
+
 class Loja(models.Model):
     """Cada assistência técnica = 1 loja (multiempresa / SaaS)."""
     nome = models.CharField(max_length=120)
+    # Apelido usado no endereço próprio da loja (ex.: /arthurgpu). Vazio = sem endereço próprio.
+    slug = models.CharField(max_length=40, unique=True, null=True, blank=True)
     telefone = models.CharField(max_length=20, blank=True)
     documento = models.CharField("CNPJ/CPF", max_length=20, blank=True)
     endereco = models.CharField(max_length=200, blank=True)
@@ -57,8 +68,34 @@ class Loja(models.Model):
     logo = models.ImageField(upload_to=caminho_logo, blank=True, null=True)
     criado_em = models.DateTimeField(auto_now_add=True)
 
+    def clean(self):
+        from django.core.exceptions import ValidationError as DjangoValidationError
+
+        from .apelidos import erro_apelido
+        erro = erro_apelido(self.slug, ignorar_pk=self.pk)
+        if erro:
+            raise DjangoValidationError({"slug": erro})
+
+    def save(self, *args, **kwargs):
+        # "" colidiria com o índice único; nenhum apelido deve ser guardado como texto vazio.
+        if self.slug == "":
+            self.slug = None
+        super().save(*args, **kwargs)
+
     def __str__(self):
         return self.nome
+
+
+class TemaLoja(models.Model):
+    """Identidade visual opcional de uma loja (login e cores). Sem ele, vale o tema global."""
+    loja = models.OneToOneField(Loja, on_delete=models.CASCADE, related_name="tema")
+    cor_menu = models.CharField(max_length=7, blank=True, default="")
+    cor_destaque = models.CharField(max_length=7, blank=True, default="")
+    login_imagem = models.ImageField(upload_to=caminho_login_imagem, blank=True, null=True)
+    login_video = models.FileField(upload_to=caminho_login_video, blank=True, null=True)
+
+    def __str__(self):
+        return f"Tema de {self.loja}"
 
 
 class Usuario(AbstractUser):
