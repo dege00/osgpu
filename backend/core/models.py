@@ -49,6 +49,8 @@ def caminho_logo(instance, filename):
 class Loja(models.Model):
     """Cada assistência técnica = 1 loja (multiempresa / SaaS)."""
     nome = models.CharField(max_length=120)
+    # Apelido usado no endereço próprio da loja (ex.: /arthurgpu). Vazio = sem endereço próprio.
+    slug = models.CharField(max_length=40, unique=True, null=True, blank=True)
     telefone = models.CharField(max_length=20, blank=True)
     documento = models.CharField("CNPJ/CPF", max_length=20, blank=True)
     endereco = models.CharField(max_length=200, blank=True)
@@ -56,6 +58,20 @@ class Loja(models.Model):
     checklist_padrao_criado = models.BooleanField(default=False)
     logo = models.ImageField(upload_to=caminho_logo, blank=True, null=True)
     criado_em = models.DateTimeField(auto_now_add=True)
+
+    def clean(self):
+        from django.core.exceptions import ValidationError as DjangoValidationError
+
+        from .apelidos import erro_apelido
+        erro = erro_apelido(self.slug, ignorar_pk=self.pk)
+        if erro:
+            raise DjangoValidationError({"slug": erro})
+
+    def save(self, *args, **kwargs):
+        # "" colidiria com o índice único; nenhum apelido deve ser guardado como texto vazio.
+        if self.slug == "":
+            self.slug = None
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return self.nome

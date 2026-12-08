@@ -6,8 +6,8 @@ from .models import Cliente, FotoOS, HistoricoStatus, ItemChecklist, ItemOS, Lan
 
 @admin.register(Loja)
 class LojaAdmin(admin.ModelAdmin):
-    list_display = ["nome", "telefone", "documento", "criado_em"]
-    search_fields = ["nome", "documento"]
+    list_display = ["nome", "slug", "telefone", "documento", "criado_em"]
+    search_fields = ["nome", "slug", "documento"]
 
 
 @admin.register(Usuario)
