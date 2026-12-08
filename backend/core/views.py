@@ -6,7 +6,7 @@ from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import connection, transaction
 from django.db.models import Count, F, Max, ProtectedError, Sum
-from django.http import HttpResponse
+from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import permissions, status, viewsets
@@ -21,9 +21,11 @@ from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
 from .estoque import baixar_estoque, baixar_itens, devolver_estoque, devolver_itens
 from .exportacao import exportar_clientes, exportar_pecas, resposta_xlsx
+from .fields import url_relativa_media
 from .funcoes import GRUPOS, MODELOS
 from .imagens import processar_assinatura
-from .models import Cliente, FotoOS, ItemChecklist, ItemOS, Lancamento, Loja, OrdemServico, Peca, Servico, Usuario
+from .models import (Cliente, FotoOS, ItemChecklist, ItemOS, Lancamento, Loja, OrdemServico, Peca, Servico, Tema,
+                     TemaLoja, Usuario)
 from .permissoes import ordens_visiveis
 from .pdf import gerar_pdf_os
 from .serializers import (ClienteSerializer, FotoSerializer, ItemChecklistSerializer, ItemOSSerializer,
@@ -576,6 +578,36 @@ def dashboard(request):
     if request.user.pode("financeiro.ver"):  # sem a função, o painel mostra só a contagem das OS
         out.update(entradas_mes=e, saidas_mes=saidas, saldo_mes=e - saidas, a_receber=receber)
     return Response(out)
+
+
+def _cor_efetiva(tema_loja, campo, global_tema):
+    valor = getattr(tema_loja, campo, "") if tema_loja else ""
+    if isinstance(valor, str) and Tema._cor_re().match(valor):
+        return valor
+    return getattr(global_tema, campo)
+
+
+@api_view(["GET"])
+@permission_classes([permissions.AllowAny])
+@throttle_classes([ScopedRateThrottle])
+def loja_publica(request, slug):
+    """Identidade pública de uma loja (login personalizado). Não expõe dados privados."""
+    try:
+        loja = Loja.objects.select_related("tema").get(slug=slug)
+    except Loja.DoesNotExist:
+        raise Http404 from None
+    tema_loja = getattr(loja, "tema", None)
+    global_tema = Tema.carregar()
+    return Response({
+        "nome": loja.nome,
+        "slug": loja.slug,
+        "logo": url_relativa_media(loja.logo),
+        "cor_menu": _cor_efetiva(tema_loja, "cor_menu", global_tema),
+        "cor_destaque": _cor_efetiva(tema_loja, "cor_destaque", global_tema),
+        "login_imagem": url_relativa_media(tema_loja.login_imagem) if tema_loja else None,
+        "login_video": url_relativa_media(tema_loja.login_video) if tema_loja else None,
+    })
+loja_publica.cls.throttle_scope = "publico"
 
 
 @api_view(["GET"])

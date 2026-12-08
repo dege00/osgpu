@@ -29,5 +29,6 @@ urlpatterns = [
     path("dashboard/", views.dashboard),
     path("saude/", views.saude),
     path("publico/os/<str:token>/", views.acompanhar),
+    path("publico/loja/<slug:slug>/", views.loja_publica),
     path("", include(router.urls)),
 ]
