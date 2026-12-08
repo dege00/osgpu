@@ -15,6 +15,7 @@ from rest_framework.exceptions import ValidationError as DRFValidationError
 from core.apelidos import erro_apelido
 from core.imagens import MAX_IMAGEM_BYTES, reduzir_imagem
 from core.models import Loja, TemaLoja
+from core.pwa import gerar_icones_pwa
 
 COR_RE = re.compile(r"^#[0-9A-Fa-f]{6}$")
 MAX_VIDEO_BYTES = 25 * 1024 * 1024
@@ -53,6 +54,8 @@ class Command(BaseCommand):
         parser.add_argument("--cor-menu", default=None, help="Cor do menu em #RRGGBB.")
         parser.add_argument("--login-video", default=None, help="Caminho do vídeo de login (.mp4/.webm/.ogv, até 25 MB).")
         parser.add_argument("--login-imagem", default=None, help="Caminho da imagem de login (JPEG/PNG/WEBP, até 20 MB).")
+        parser.add_argument("--logo", default=None,
+                            help="Caminho da logo da loja (JPEG/PNG/WEBP, até 20 MB). Gera os ícones do PWA.")
 
     def handle(self, *args, **options):
         try:
@@ -88,6 +91,22 @@ class Command(BaseCommand):
             except DRFValidationError:
                 raise CommandError("Imagem inválida. Envie JPEG, PNG ou WebP.") from None
 
+        dados_logo = None
+        nome_logo = None
+        if options["logo"]:
+            caminho = options["logo"]
+            if not os.path.isfile(caminho):
+                raise CommandError(f"Arquivo de logo não encontrado: {caminho}")
+            if os.path.getsize(caminho) > MAX_IMAGEM_BYTES:
+                raise CommandError("A logo deve ter no máximo 20 MB.")
+            try:
+                with open(caminho, "rb") as fh:
+                    reduzida = reduzir_imagem(File(fh, name=os.path.basename(caminho)), max_largura=600)
+                nome_logo = reduzida.name
+                dados_logo = reduzida.read()
+            except DRFValidationError:
+                raise CommandError("Logo inválida. Envie JPEG, PNG ou WebP.") from None
+
         dados_video = None
         if options["login_video"]:
             caminho = options["login_video"]
@@ -110,6 +129,10 @@ class Command(BaseCommand):
             if options["slug"] is not None:
                 loja.slug = novo_slug
                 campos.append("slug")
+            if dados_logo is not None:
+                loja.logo.save(nome_logo, ContentFile(dados_logo), save=False)
+                campos.append("logo")
+                alterados.append("logo")
             if campos:
                 loja.save(update_fields=campos)
 
@@ -138,6 +161,9 @@ class Command(BaseCommand):
                 arquivo.delete(save=False)
             except OSError:
                 pass
+
+        if dados_logo is not None:
+            gerar_icones_pwa(loja)
 
         self.stdout.write(self.style.SUCCESS(
             f'Loja "{loja.nome}" (id {loja.pk}) configurada. Apelido: {loja.slug or "(sem)"}. '

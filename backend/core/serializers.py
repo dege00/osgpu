@@ -8,6 +8,7 @@ from .fields import RelativeImageField
 from .funcoes import validar_funcoes
 from .imagens import MAX_IMAGEM_BYTES, erro_imagem, reduzir_imagem, validar_imagem
 from .permissoes import ordens_visiveis
+from .pwa import gerar_icones_pwa
 from .models import Cliente, FotoOS, HistoricoStatus, ItemChecklist, ItemOS, Lancamento, Loja, OrdemServico, Peca, Servico, Usuario
 
 
@@ -65,10 +66,18 @@ class LojaSerializer(serializers.ModelSerializer):
         return validated_data
 
     def create(self, validated_data):
-        return super().create(self._processar_logo(validated_data))
+        nova_logo = bool(validated_data.get("logo"))
+        loja = super().create(self._processar_logo(validated_data))
+        if nova_logo:  # logo nova = ícones do PWA regenerados
+            gerar_icones_pwa(loja)
+        return loja
 
     def update(self, instance, validated_data):
-        return super().update(instance, self._processar_logo(validated_data))
+        nova_logo = bool(validated_data.get("logo"))
+        loja = super().update(instance, self._processar_logo(validated_data))
+        if nova_logo:  # trocar a logo substitui os arquivos em /media/pwa/<id>/
+            gerar_icones_pwa(loja)
+        return loja
 
 
 class UsuarioSerializer(serializers.ModelSerializer):
