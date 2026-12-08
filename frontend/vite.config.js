@@ -26,6 +26,8 @@ export default defineConfig(({ command, mode }) => {
             { src: '/pwa-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
           ],
         },
+        // /api e /media nunca caem no index.html (manifest e ícones por loja vêm do backend);
+        // todo o resto, inclusive /<slug>, usa o index do SPA.
         workbox: { navigateFallbackDenylist: [/^\/api/, /^\/media/, /^\/admin/] },
       }),
     ],

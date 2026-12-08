@@ -6,6 +6,7 @@ import './tailwind.css'
 import './style.css'
 import { iniciarModoVisual } from './composables/useModoVisual'
 import { definirIdentidadeLoja, iniciarTema } from './composables/useTema'
+import { aplicarPwaLoja, iniciarPwaLoja, restaurarPwa } from './composables/usePwaLoja'
 
 const routes = [
   { path: '/login', component: () => import('./views/Login.vue'), meta: { publico: true } },
@@ -33,8 +34,13 @@ router.beforeEach((to) => {
 })
 iniciarModoVisual()
 iniciarTema()   // aplica o tema salvo (cache) já na primeira pintura e atualiza pelo servidor
-// Identidade da loja do usuário logado (logo e cores): reaplica quando o usuário muda.
-watch(() => auth.user, (u) => definirIdentidadeLoja(u?.loja), { immediate: true, deep: true })
+iniciarPwaLoja()   // guarda o manifest/título padrão antes de qualquer troca por loja
+// Identidade da loja do usuário logado (logo, cores e app instalável): reaplica quando o usuário muda.
+watch(() => auth.user, (u) => {
+  definirIdentidadeLoja(u?.loja)
+  if (u?.loja?.slug) aplicarPwaLoja(u.loja)   // loja com apelido tem manifest próprio
+  else restaurarPwa()                          // sem loja (ou sem apelido): volta ao OSGPU
+}, { immediate: true, deep: true })
 // Busca as funções atuais antes de montar: as rotas protegidas dependem delas.
 ;(async () => {
   if (auth.access) await atualizarUsuario()

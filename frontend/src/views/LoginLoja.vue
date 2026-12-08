@@ -2,15 +2,15 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Eye, EyeOff } from 'lucide-vue-next'
-import { api, setSession } from '../api'
+import { auth, api, setSession } from '../api'
 import { apelidoReservado } from '../utils/apelidos'
 import { urlMidia } from '../utils/midia'
+import { aplicarPwaLoja, restaurarPwa } from '../composables/usePwaLoja'
 
 const router = useRouter(), route = useRoute()
 const erro = ref(''), carregando = ref(false), verSenha = ref(false)
 const f = reactive({ username: '', senha: '' })
 const loja = ref(null)
-const tituloOriginal = document.title
 
 // Mídia do login: usa a mídia da loja quando existir; senão cai no padrão da Dukon.
 // Com "economia de dados" ou "menos animação", mostra só a imagem parada.
@@ -43,7 +43,7 @@ async function carregarLoja() {
     const dados = await api(`/publico/loja/${encodeURIComponent(slug)}/`)
     if (!dados?.slug) throw new Error('loja vazia')
     loja.value = dados
-    if (dados.nome) document.title = dados.nome
+    aplicarPwaLoja(dados)   // manifest e ícone do app desta loja
   } catch {
     router.replace('/login')
   }
@@ -55,7 +55,10 @@ onMounted(async () => {
   document.addEventListener('visibilitychange', aoVoltar)
 })
 onBeforeUnmount(() => {
-  document.title = tituloOriginal
+  // Ao sair: se entrou numa conta, vale o app da loja dela; senão, o padrão do OSGPU.
+  const dono = auth.user?.loja
+  if (dono?.slug) aplicarPwaLoja(dono)
+  else restaurarPwa()
   document.removeEventListener('visibilitychange', aoVoltar)
   EVENTOS.forEach((e) => window.removeEventListener(e, retomar))
 })
