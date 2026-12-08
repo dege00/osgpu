@@ -1,11 +1,11 @@
-import { createApp } from 'vue'
+import { createApp, watch } from 'vue'
 import { createRouter, createWebHistory } from 'vue-router'
 import App from './App.vue'
 import { atualizarUsuario, auth, pode } from './api'
 import './tailwind.css'
 import './style.css'
 import { iniciarModoVisual } from './composables/useModoVisual'
-import { iniciarTema } from './composables/useTema'
+import { definirIdentidadeLoja, iniciarTema } from './composables/useTema'
 
 const routes = [
   { path: '/login', component: () => import('./views/Login.vue'), meta: { publico: true } },
@@ -33,6 +33,8 @@ router.beforeEach((to) => {
 })
 iniciarModoVisual()
 iniciarTema()   // aplica o tema salvo (cache) já na primeira pintura e atualiza pelo servidor
+// Identidade da loja do usuário logado (logo e cores): reaplica quando o usuário muda.
+watch(() => auth.user, (u) => definirIdentidadeLoja(u?.loja), { immediate: true, deep: true })
 // Busca as funções atuais antes de montar: as rotas protegidas dependem delas.
 ;(async () => {
   if (auth.access) await atualizarUsuario()

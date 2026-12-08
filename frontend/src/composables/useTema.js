@@ -7,6 +7,8 @@ const CAMPOS_COR = ['cor_menu', 'cor_destaque']
 
 export const tema = reactive({ ...PADRAO_TEMA })   // estado vivo (inclui a prévia do painel)
 export const painel = reactive({ aberto: false })
+// Identidade da loja do usuário logado (logo e cores próprias). Vazio = usa o tema global.
+export const identidadeLoja = reactive({ nome: '', slug: '', logo: '', cor_menu: '', cor_destaque: '' })
 let salvo = { ...PADRAO_TEMA }                      // último estado confirmado pelo servidor
 
 export const TAMANHO_MAX = { logo: 2 }   // em MB
@@ -24,10 +26,26 @@ function limpar(dados) {
 
 export function aplicarTema() {
   const raiz = document.documentElement.style
-  const padrao = tema.cor_menu === PADRAO_TEMA.cor_menu && tema.cor_destaque === PADRAO_TEMA.cor_destaque
+  // A loja manda: cor própria válida vence; senão vale a cor do tema global.
+  const efetivo = {
+    cor_menu: hexValido(identidadeLoja.cor_menu) ? identidadeLoja.cor_menu : tema.cor_menu,
+    cor_destaque: hexValido(identidadeLoja.cor_destaque) ? identidadeLoja.cor_destaque : tema.cor_destaque,
+  }
+  const padrao = efetivo.cor_menu === PADRAO_TEMA.cor_menu && efetivo.cor_destaque === PADRAO_TEMA.cor_destaque
   if (padrao) VARIAVEIS.forEach((v) => raiz.removeProperty(v))   // sem tema: valem os padrões do style.css
-  else Object.entries(variaveisDoTema(tema)).forEach(([k, v]) => raiz.setProperty(k, v))
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', tema.cor_menu)
+  else Object.entries(variaveisDoTema(efetivo)).forEach(([k, v]) => raiz.setProperty(k, v))
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', efetivo.cor_menu)
+}
+
+/** Define (ou limpa, com null) a identidade da loja do usuário logado e reaplica o tema. */
+export function definirIdentidadeLoja(loja) {
+  identidadeLoja.nome = loja?.nome || ''
+  identidadeLoja.slug = loja?.slug || ''
+  identidadeLoja.logo = urlTema(loja?.logo)
+  const cores = loja?.tema || {}
+  identidadeLoja.cor_menu = hexValido(cores.cor_menu) ? cores.cor_menu : ''
+  identidadeLoja.cor_destaque = hexValido(cores.cor_destaque) ? cores.cor_destaque : ''
+  aplicarTema()
 }
 
 function definirSalvo(dados) {
