@@ -6,7 +6,7 @@ from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import connection, transaction
 from django.db.models import Count, F, Max, ProtectedError, Sum
-from django.http import Http404, HttpResponse
+from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import permissions, status, viewsets
@@ -32,7 +32,7 @@ from .serializers import (ClienteSerializer, FotoSerializer, ItemChecklistSerial
                           LancamentoSerializer, LojaSerializer, OSListaSerializer, OSSerializer, PecaSerializer,
                           ServicoSerializer, UsuarioSerializer)
 from .sessoes import invalidar_tokens
-from . import tentativas
+from . import pwa, tentativas
 
 FORMAS_PAGAMENTO = {"dinheiro", "pix", "debito", "credito", "outro"}
 CHECKLIST_PADRAO = {
@@ -608,6 +608,49 @@ def loja_publica(request, slug):
         "login_video": url_relativa_media(tema_loja.login_video) if tema_loja else None,
     })
 loja_publica.cls.throttle_scope = "publico"
+
+# Ícones padrão do OSGPU (frontend/public). Usados quando a loja não tem logo/ícones gerados.
+ICONES_PADRAO = [
+    {"src": "/pwa-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "/pwa-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "/pwa-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"},
+]
+
+
+@api_view(["GET"])
+@permission_classes([permissions.AllowAny])
+@throttle_classes([ScopedRateThrottle])
+def loja_manifest(request, slug):
+    """Manifest do app instalável (PWA) de uma loja. Só dados públicos: nome e ícones."""
+    try:
+        loja = Loja.objects.get(slug=slug)
+    except Loja.DoesNotExist:
+        raise Http404 from None
+
+    if pwa.icones_existem(loja):
+        icones = [
+            {"src": pwa.url_icone(loja, "pwa-192.png"), "sizes": "192x192", "type": "image/png", "purpose": "any"},
+            {"src": pwa.url_icone(loja, "pwa-512.png"), "sizes": "512x512", "type": "image/png", "purpose": "any"},
+            {"src": pwa.url_icone(loja, "pwa-maskable-512.png"), "sizes": "512x512", "type": "image/png",
+             "purpose": "maskable"},
+        ]
+    else:
+        icones = ICONES_PADRAO
+
+    manifest = {
+        "name": loja.nome,
+        "short_name": loja.nome.strip()[:12],
+        "id": f"/{loja.slug}",
+        "start_url": f"/{loja.slug}",
+        "scope": "/",
+        "display": "standalone",
+        "theme_color": "#13201C",
+        "background_color": "#F3F4EF",
+        "lang": "pt-BR",
+        "icons": icones,
+    }
+    return JsonResponse(manifest, content_type="application/manifest+json")
+loja_manifest.cls.throttle_scope = "publico"
 
 
 @api_view(["GET"])
