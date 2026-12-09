@@ -130,6 +130,17 @@ SIMPLE_JWT = {
     "REFRESH_TOKEN_LIFETIME": timedelta(days=14),
 }
 
+# E-mail via SMTP do Resend. A chave fica só no ambiente (RESEND_API_KEY),
+# nunca no código: em produção no .env da raiz, em dev no backend/.env.local.
+EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
+EMAIL_HOST = "smtp.resend.com"
+EMAIL_PORT = 587
+EMAIL_USE_TLS = True
+EMAIL_HOST_USER = "resend"
+EMAIL_HOST_PASSWORD = os.getenv("RESEND_API_KEY", "")
+DEFAULT_FROM_EMAIL = "DUKON <acesso@dukon.tech>"
+SERVER_EMAIL = DEFAULT_FROM_EMAIL
+
 if "test" in sys.argv:  # hash de senha rápido só nos testes (a suíte fica bem mais veloz)
     PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
 
