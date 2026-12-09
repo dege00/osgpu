@@ -128,7 +128,7 @@ EMAIL_PORT = 587
 EMAIL_USE_TLS = True
 EMAIL_HOST_USER = "resend"
 EMAIL_HOST_PASSWORD = os.getenv("RESEND_API_KEY", "")
-DEFAULT_FROM_EMAIL = "DUKON <nao-responda@dukon.tech>"
+DEFAULT_FROM_EMAIL = "DUKON <acesso@dukon.tech>"
 SERVER_EMAIL = DEFAULT_FROM_EMAIL
 
 if "test" in sys.argv:  # hash de senha rǭpido s�� nos testes (a su��te fica bem mais veloz)
