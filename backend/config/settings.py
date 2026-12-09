@@ -141,7 +141,7 @@ EMAIL_HOST_PASSWORD = os.getenv("RESEND_API_KEY", "")
 DEFAULT_FROM_EMAIL = "DUKON <acesso@dukon.tech>"
 SERVER_EMAIL = DEFAULT_FROM_EMAIL
 
-if "test" in sys.argv:  # hash de senha rápido só nos testes (a suíte fica bem mais veloz)
+if "test" in sys.argv:  # hash de senha r?pido s? nos testes (a su?te fica bem mais veloz)
     PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
 
 # Painel secreto de personalização (logo, cores, tela de login). Hash gerado por
