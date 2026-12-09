@@ -5,6 +5,17 @@ osgpu.dukon.tech {
 	reverse_proxy web:80
 }
 
+# Site da DUKON (outro projeto, pasta ~/site-dukon na VPS).
+# O container "dukon-site-web" fica na rede externa "dukon_proxy".
+dukon.tech {
+	encode gzip
+	reverse_proxy dukon-site-web:80
+}
+
+www.dukon.tech {
+	redir https://dukon.tech{uri} permanent
+}
+
 # Porta 80: nenhum conteúdo, só redireciona para HTTPS.
 # (O desafio ACME do Let's Encrypt continua funcionando: o Caddy o atende antes destas rotas.)
 :80 {

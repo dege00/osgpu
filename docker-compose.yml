@@ -59,9 +59,14 @@ services:
       - caddy_data:/data
       - caddy_config:/config
     depends_on: [web]
+    networks: [default, dukon_proxy]   # dukon_proxy: alcança o site da DUKON
 
 volumes:
   pgdata:
   media:
   caddy_data:
   caddy_config:
+
+networks:
+  dukon_proxy:
+    external: true   # criada uma vez na VPS: docker network create dukon_proxy
