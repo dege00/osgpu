@@ -114,6 +114,7 @@ CSRF_TRUSTED_ORIGINS=https://SEU_DOMINIO
 FRONTEND_URL=https://SEU_DOMINIO
 POSTGRES_PASSWORD=<senha forte do banco>
 PAINEL_TEMA_SENHA_HASH=<opcional: gere com "docker compose exec backend python manage.py gerar_senha_tema">
+RESEND_API_KEY=<chave da API do Resend, para envio de e-mail>
 ```
 
 Se o Painel Secreto for usado, gere o hash depois do primeiro `docker compose up -d --build`, cole no `.env` e rode
