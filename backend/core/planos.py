@@ -119,6 +119,34 @@ def os_criadas_no_mes(loja, hoje=None):
     return OrdemServico.objects.filter(loja=loja, criado_em__gte=inicio).count()
 
 
+def validar_plano(valor):
+    """Devolve a chave do plano ou levanta ValueError com mensagem clara (usado pelos comandos)."""
+    if valor not in PLANOS:
+        raise ValueError(f'Plano inválido: "{valor}". Use um destes: {", ".join(PLANOS)}.')
+    return valor
+
+
+def _texto_limite(loja, campo, unidade):
+    excecao = getattr(loja, campo)
+    if excecao == 0:
+        return "sem limite (exceção da loja)"
+    if excecao is not None:
+        return f"{excecao} {unidade} (exceção da loja)"
+    do_plano = PLANOS.get(loja.plano, PLANOS[PLANO_PADRAO])[campo]
+    return "sem limite (do plano)" if do_plano is None else f"{do_plano} {unidade} (do plano)"
+
+
+def resumo_da_loja(loja):
+    """Texto curto para os comandos: identificação, plano e limites. Sem senhas nem dados pessoais."""
+    return "\n".join([
+        f"Loja id {loja.pk}: {loja.nome}",
+        f"  Apelido (slug): {loja.slug or '(sem)'}",
+        f"  Plano: {rotulo_do_plano(loja)} ({loja.plano})",
+        f"  OS por mês: {_texto_limite(loja, 'limite_os_mes', 'OS')}",
+        f"  Usuários: {_texto_limite(loja, 'limite_usuarios', 'usuário(s)')}",
+    ])
+
+
 def uso_os(loja):
     usadas = os_criadas_no_mes(loja)
     limite = limite_os_mes(loja)
