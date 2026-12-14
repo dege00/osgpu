@@ -12,6 +12,7 @@ from django.db.models.functions import Lower
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
+from . import planos
 from .imagens import reduzir_imagem
 
 
@@ -67,6 +68,11 @@ class Loja(models.Model):
     checklist_padrao_criado = models.BooleanField(default=False)
     logo = models.ImageField(upload_to=caminho_logo, blank=True, null=True)
     criado_em = models.DateTimeField(auto_now_add=True)
+    # Plano contratado (core/planos.py). Lojas criadas antes dos planos foram para "completo".
+    plano = models.CharField(max_length=12, choices=planos.ESCOLHAS, default=planos.PLANO_PADRAO)
+    # Exceções ao limite do plano: vazio = vale o do plano; 0 = sem limite; N = limite N.
+    limite_os_mes = models.PositiveIntegerField("Limite de OS por mês", null=True, blank=True)
+    limite_usuarios = models.PositiveIntegerField("Limite de usuários", null=True, blank=True)
 
     def clean(self):
         from django.core.exceptions import ValidationError as DjangoValidationError

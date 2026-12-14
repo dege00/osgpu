@@ -1,0 +1,94 @@
+"""Catálogo dos planos de cada loja: recursos liberados e limites.
+
+O plano diz o que a LOJA contratou; as funções (core/funcoes.py) dizem o que cada
+USUÁRIO pode fazer dentro da loja. Os números e listas de cada plano ficam só aqui.
+
+Exceções por loja (campos de Loja): limite_os_mes e limite_usuarios.
+    None -> vale o limite do plano
+    0    -> sem limite (usado nas lojas que já existiam antes dos planos)
+    N    -> limite N
+Nas funções abaixo, None no resultado significa "sem limite".
+
+Para criar um recurso novo: adicione em RECURSOS (o plano completo ganha automaticamente)
+e inclua nos outros planos se fizer sentido. Nunca renomeie uma chave de plano sem uma
+migration que converta o valor gravado nas lojas.
+"""
+from datetime import datetime, time
+
+from django.utils import timezone
+
+RECURSOS = [
+    ("os", "Ordens de serviço"),
+    ("clientes", "Clientes"),
+    ("servicos", "Serviços"),
+    ("link_cliente", "Link de acompanhamento do cliente"),
+    ("whatsapp", "Envio pelo WhatsApp"),
+    ("pdf", "PDF e impressão da OS"),
+    ("estoque", "Estoque de peças"),
+    ("financeiro", "Financeiro"),
+    ("exportar", "Exportar para Excel"),
+    ("usuarios", "Usuários extras"),
+]
+
+TODOS = [chave for chave, _ in RECURSOS]
+
+_GRATIS = ["os", "clientes", "servicos", "link_cliente", "whatsapp", "pdf"]
+_BASICO = _GRATIS + ["estoque", "financeiro"]
+
+PLANOS = {
+    "gratis": {"rotulo": "Grátis", "recursos": _GRATIS, "limite_os_mes": 10, "limite_usuarios": 1},
+    "basico": {"rotulo": "Básico", "recursos": _BASICO, "limite_os_mes": None, "limite_usuarios": 1},
+    "completo": {"rotulo": "Completo", "recursos": TODOS, "limite_os_mes": None, "limite_usuarios": 3},
+}
+
+PLANO_PADRAO = "gratis"
+ESCOLHAS = [(chave, p["rotulo"]) for chave, p in PLANOS.items()]
+
+
+def _plano(loja):
+    # Plano desconhecido cai no grátis: na dúvida, libera o mínimo.
+    return PLANOS.get(getattr(loja, "plano", None), PLANOS[PLANO_PADRAO])
+
+
+def rotulo_do_plano(loja):
+    return _plano(loja)["rotulo"]
+
+
+def recursos_do_plano(loja):
+    """Recursos liberados para a loja, na ordem do catálogo."""
+    liberados = set(_plano(loja)["recursos"])
+    return [r for r in TODOS if r in liberados]
+
+
+def loja_tem(loja, recurso):
+    return recurso in set(_plano(loja)["recursos"])
+
+
+def _limite(loja, campo):
+    excecao = getattr(loja, campo, None)
+    if excecao is not None:
+        return excecao or None  # 0 = sem limite
+    return _plano(loja)[campo]
+
+
+def limite_os_mes(loja):
+    return _limite(loja, "limite_os_mes")
+
+
+def limite_usuarios(loja):
+    return _limite(loja, "limite_usuarios")
+
+
+def os_criadas_no_mes(loja, hoje=None):
+    """OS da loja criadas desde o dia 1º do mês corrente (fuso da loja = TIME_ZONE)."""
+    from .models import OrdemServico
+
+    hoje = hoje or timezone.localdate()
+    inicio = timezone.make_aware(datetime.combine(hoje.replace(day=1), time.min))
+    return OrdemServico.objects.filter(loja=loja, criado_em__gte=inicio).count()
+
+
+def uso_os(loja):
+    usadas = os_criadas_no_mes(loja)
+    limite = limite_os_mes(loja)
+    return {"usadas": usadas, "limite": limite, "restantes": None if limite is None else max(limite - usadas, 0)}

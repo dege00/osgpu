@@ -4,6 +4,7 @@ from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
 
+from . import planos
 from .fields import RelativeImageField
 from .funcoes import validar_funcoes
 from .imagens import MAX_IMAGEM_BYTES, erro_imagem, reduzir_imagem, validar_imagem
@@ -45,10 +46,25 @@ class LojaSerializer(serializers.ModelSerializer):
     logo = ImagemLimitada(required=False, allow_null=True)
     slug = serializers.ReadOnlyField()
     tema = serializers.SerializerMethodField()
+    # Plano: só leitura. O lojista não muda o próprio plano nem os limites (PATCH /auth/eu/ ignora).
+    plano = serializers.ReadOnlyField()
+    plano_rotulo = serializers.SerializerMethodField()
+    recursos = serializers.SerializerMethodField()
+    uso_os = serializers.SerializerMethodField()
 
     class Meta:
         model = Loja
-        fields = ["id", "nome", "telefone", "documento", "endereco", "termo_garantia", "logo", "slug", "tema"]
+        fields = ["id", "nome", "telefone", "documento", "endereco", "termo_garantia", "logo", "slug", "tema",
+                  "plano", "plano_rotulo", "recursos", "uso_os"]
+
+    def get_plano_rotulo(self, loja):
+        return planos.rotulo_do_plano(loja)
+
+    def get_recursos(self, loja):
+        return planos.recursos_do_plano(loja)
+
+    def get_uso_os(self, loja):
+        return planos.uso_os(loja)
 
     def get_tema(self, loja):
         tema = getattr(loja, "tema", None)

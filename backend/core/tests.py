@@ -45,9 +45,10 @@ def bytes_imagem_grande(lado=2200):
 
 class BaseTeste(APITestCase):
     def setUp(self):
-        self.loja = Loja.objects.create(nome="Loja A")
-        self.outra_loja = Loja.objects.create(nome="Loja B")
-        self.admin = Usuario.objects.create_user("admin", password="SenhaForte123", loja=self.loja, cargo="admin")
+        # Plano completo explícito: estes testes cobrem o acesso de antes dos planos.
+        self.loja = Loja.objects.create(nome="Loja A", plano="completo")
+        self.outra_loja = Loja.objects.create(nome="Loja B", plano="completo")
+        self.admin =Usuario.objects.create_user("admin", password="SenhaForte123", loja=self.loja, cargo="admin")
         # Mesmas funções que a migration 0010 dá aos usuários que já existiam (acesso de antes).
         self.atendente = Usuario.objects.create_user("atendente", password="SenhaForte123", loja=self.loja, cargo="atendente",
                                                      funcoes=FUNCOES_ANTIGAS)
