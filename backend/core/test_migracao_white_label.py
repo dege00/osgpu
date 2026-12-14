@@ -41,13 +41,16 @@ class MigracaoWhiteLabelTest(TransactionTestCase):
     def tearDown(self):
         executor = MigrationExecutor(connection)
         executor.loader.build_graph()
-        executor.migrate(self.migrate_to)
+        executor.migrate(executor.loader.graph.leaf_nodes())
         super().tearDown()
 
     def test_migra_sem_perder_dados_e_login_continua(self):
         self.executor = MigrationExecutor(connection)
         self.executor.loader.build_graph()
         self.executor.migrate(self.migrate_to)
+        # Os modelos abaixo são os atuais: segue até a última migration (as posteriores também são aditivas).
+        self.executor.loader.build_graph()
+        self.executor.migrate(self.executor.loader.graph.leaf_nodes())
 
         depois = {
             "Loja": Loja.objects.count(),
