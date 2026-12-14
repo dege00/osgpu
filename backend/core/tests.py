@@ -22,6 +22,7 @@ from .funcoes import TODAS
 from .models import Cliente, FotoOS, ItemOS, Loja, OrdemServico, Peca, Usuario
 
 FUNCOES_ANTIGAS = list(TODAS)
+COMO_ANTES_DOS_PLANOS = {"plano": "completo", "limite_os_mes": 0, "limite_usuarios": 0}
 FUNCOES_TECNICO_ANTIGO = [f for f in TODAS if f != "os.ver_todas"]
 
 MEDIA_TEST = tempfile.mkdtemp(prefix="assistec-test-")
@@ -45,9 +46,10 @@ def bytes_imagem_grande(lado=2200):
 
 class BaseTeste(APITestCase):
     def setUp(self):
-        # Plano completo explícito: estes testes cobrem o acesso de antes dos planos.
-        self.loja = Loja.objects.create(nome="Loja A", plano="completo")
-        self.outra_loja = Loja.objects.create(nome="Loja B", plano="completo")
+        # Lojas iguais às de antes dos planos (como a do Arthur após a migration 0015):
+        # plano completo e exceção 0 = sem limite de OS nem de usuários.
+        self.loja = Loja.objects.create(nome="Loja A", **COMO_ANTES_DOS_PLANOS)
+        self.outra_loja = Loja.objects.create(nome="Loja B", **COMO_ANTES_DOS_PLANOS)
         self.admin =Usuario.objects.create_user("admin", password="SenhaForte123", loja=self.loja, cargo="admin")
         # Mesmas funções que a migration 0010 dá aos usuários que já existiam (acesso de antes).
         self.atendente = Usuario.objects.create_user("atendente", password="SenhaForte123", loja=self.loja, cargo="atendente",

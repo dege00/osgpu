@@ -5,6 +5,7 @@ from rest_framework.test import APITestCase
 
 from .funcoes import FUNCOES, MODELOS, TODAS, validar_funcoes
 from .models import Loja, Usuario
+from .tests import COMO_ANTES_DOS_PLANOS
 
 
 class CatalogoTest(APITestCase):
@@ -27,7 +28,7 @@ class CatalogoTest(APITestCase):
 
 class UsuarioFuncoesTest(APITestCase):
     def setUp(self):
-        self.loja = Loja.objects.create(nome="Loja A")
+        self.loja = Loja.objects.create(nome="Loja A", **COMO_ANTES_DOS_PLANOS)
         self.admin = Usuario.objects.create_user("admin", password="SenhaForte123", loja=self.loja, cargo="admin")
         self.client.force_authenticate(user=self.admin)
 

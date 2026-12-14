@@ -32,7 +32,7 @@ from .serializers import (ClienteSerializer, FotoSerializer, ItemChecklistSerial
                           LancamentoSerializer, LojaSerializer, OSListaSerializer, OSSerializer, PecaSerializer,
                           ServicoSerializer, UsuarioSerializer)
 from .sessoes import invalidar_tokens
-from . import pwa, tentativas
+from . import planos, pwa, tentativas
 
 FORMAS_PAGAMENTO = {"dinheiro", "pix", "debito", "credito", "outro"}
 CHECKLIST_PADRAO = {
@@ -77,6 +77,25 @@ class PorFuncao(TemLoja):
         return any(request.user.pode(f) for f in alternativas)
 
 
+class PorPlanoEFuncao(PorFuncao):
+    """Confere o plano da loja (core/planos.py) antes da função do usuário.
+
+    A view declara `recursos = {ação: "recurso"}`, no mesmo formato de `funcoes`; a chave "*"
+    vale para todas as ações. Sem o recurso no plano: 403 {"detail", "code": "plano"}.
+    View sem `recursos` se comporta exatamente como PorFuncao.
+    """
+
+    def has_permission(self, request, view):
+        if not TemLoja.has_permission(self, request, view):
+            return False
+        recursos = getattr(view, "recursos", {})
+        acao = getattr(view, "action", None) or request.method.lower()
+        recurso = recursos.get(acao, recursos.get("*"))
+        if recurso:
+            planos.exigir_recurso(request.user.loja, recurso)
+        return super().has_permission(request, view)
+
+
 ESCRITA = ("create", "update", "partial_update", "destroy")
 
 
@@ -86,7 +105,7 @@ def exigir(funcao, acoes=ESCRITA):
 
 class LojaViewSet(viewsets.ModelViewSet):
     """Isola os dados: cada usuário só enxerga/grava na própria loja."""
-    permission_classes = [PorFuncao]
+    permission_classes = [PorPlanoEFuncao]
 
     def get_queryset(self):
         return super().get_queryset().filter(loja=self.request.user.loja)
@@ -117,6 +136,7 @@ class PecaViewSet(LojaViewSet):
     serializer_class = PecaSerializer
     search_fields = ["nome", "sku"]
     funcoes = exigir("estoque.editar")
+    recursos = {"*": "estoque"}
 
     @action(detail=False)
     def por_codigo(self, request):
@@ -401,6 +421,7 @@ class LancamentoViewSet(LojaViewSet):
     serializer_class = LancamentoSerializer
     filterset_fields = ["tipo", "data"]
     funcoes = {**exigir("financeiro.ver", ("list", "retrieve", "resumo")), **exigir("financeiro.lancar")}
+    recursos = {"*": "financeiro"}
     search_fields = ["descricao"]
 
     def get_queryset(self):
@@ -445,7 +466,17 @@ class UsuarioViewSet(viewsets.ModelViewSet):
         return Usuario.objects.filter(loja=self.request.user.loja).order_by("username")
 
     def perform_create(self, serializer):
-        serializer.save(loja=self.request.user.loja)
+        with transaction.atomic():
+            # Trava a loja: dois cadastros simultâneos não passam juntos do limite do plano.
+            loja = Loja.objects.select_for_update().get(pk=self.request.user.loja_id)
+            limite = planos.limite_usuarios(loja)
+            if limite is not None and Usuario.objects.filter(loja=loja).count() >= limite:
+                raise PermissionDenied({
+                    "code": "limite_usuarios",
+                    "detail": f"Seu plano permite até {limite} usuário(s) nesta loja. "
+                              "Para cadastrar mais, mude para um plano superior.",
+                })
+            serializer.save(loja=loja)
 
     def perform_update(self, serializer):
         # Ao desativar um usuário, encerra as sessões dele (refresh tokens na blacklist).
@@ -516,8 +547,9 @@ class TrocarSenha(APIView):
 
 
 class ExportarClientes(APIView):
-    permission_classes = [PorFuncao]
+    permission_classes = [PorPlanoEFuncao]
     funcoes = {"get": "dados.exportar"}
+    recursos = {"*": "exportar"}
 
     def get(self, request):
         wb = exportar_clientes(request.user.loja)
@@ -525,8 +557,9 @@ class ExportarClientes(APIView):
 
 
 class ExportarPecas(APIView):
-    permission_classes = [PorFuncao]
+    permission_classes = [PorPlanoEFuncao]
     funcoes = {"get": "dados.exportar"}
+    recursos = {"*": "exportar"}
 
     def get(self, request):
         wb = exportar_pecas(request.user.loja, incluir_custo=request.user.pode("custos.ver"))
@@ -567,15 +600,17 @@ def dashboard(request):
     ordens = ordens_visiveis(request.user)
     contagem = dict(ordens.values_list("status").annotate(n=Count("id")))
     por_status = {s: contagem.get(s, 0) for s in OrdemServico.Status.values}
-    out = {"por_status": por_status, "abertas": sum(n for s, n in por_status.items() if s not in ("pago", "cancelado")),
-           "estoque_baixo": Peca.objects.filter(loja=loja, quantidade__lte=F("minimo")).count()}
-    ini = timezone.localdate().replace(day=1)
-    l = Lancamento.objects.filter(loja=loja, data__gte=ini)  # noqa: E741
-    e = l.filter(tipo="entrada").aggregate(s=Sum("valor"))["s"] or 0
-    saidas = l.filter(tipo="saida").aggregate(s=Sum("valor"))["s"] or 0
-    finalizadas = ordens.filter(status="finalizado").prefetch_related("itens", "lancamentos")
-    receber = sum((o.total - o.pago for o in finalizadas), Decimal("0"))
-    if request.user.pode("financeiro.ver"):  # sem a função, o painel mostra só a contagem das OS
+    out = {"por_status": por_status, "abertas": sum(n for s, n in por_status.items() if s not in ("pago", "cancelado"))}
+    if planos.loja_tem(loja, "estoque"):  # sem o recurso no plano, o campo é omitido
+        out["estoque_baixo"] = Peca.objects.filter(loja=loja, quantidade__lte=F("minimo")).count()
+    # Sem a função (ou sem o financeiro no plano: pode() já considera), o painel mostra só a contagem das OS.
+    if request.user.pode("financeiro.ver"):
+        ini = timezone.localdate().replace(day=1)
+        l = Lancamento.objects.filter(loja=loja, data__gte=ini)  # noqa: E741
+        e = l.filter(tipo="entrada").aggregate(s=Sum("valor"))["s"] or 0
+        saidas = l.filter(tipo="saida").aggregate(s=Sum("valor"))["s"] or 0
+        finalizadas = ordens.filter(status="finalizado").prefetch_related("itens", "lancamentos")
+        receber = sum((o.total - o.pago for o in finalizadas), Decimal("0"))
         out.update(entradas_mes=e, saidas_mes=saidas, saldo_mes=e - saidas, a_receber=receber)
     return Response(out)
 
