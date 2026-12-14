@@ -1,7 +1,7 @@
 import { createApp, watch } from 'vue'
 import { createRouter, createWebHistory } from 'vue-router'
 import App from './App.vue'
-import { atualizarUsuario, auth, pode } from './api'
+import { atualizarUsuario, auth, aviso, MSG_PLANO, pode, temRecurso } from './api'
 import './tailwind.css'
 import './style.css'
 import { iniciarModoVisual } from './composables/useModoVisual'
@@ -17,9 +17,9 @@ const routes = [
   { path: '/os/:id', component: () => import('./views/OSDetalhe.vue') },
   { path: '/os/:id/imprimir', component: () => import('./views/OSImprimir.vue') },
   { path: '/clientes', component: () => import('./views/Clientes.vue') },
-  { path: '/estoque', component: () => import('./views/Estoque.vue') },
+  { path: '/estoque', component: () => import('./views/Estoque.vue'), meta: { recurso: 'estoque' } },
   { path: '/servicos', component: () => import('./views/Servicos.vue') },
-  { path: '/financeiro', component: () => import('./views/Financeiro.vue'), meta: { funcao: 'financeiro.ver' } },
+  { path: '/financeiro', component: () => import('./views/Financeiro.vue'), meta: { funcao: 'financeiro.ver', recurso: 'financeiro' } },
   { path: '/usuarios', component: () => import('./views/Usuarios.vue'), meta: { admin: true } },
   { path: '/configuracoes', component: () => import('./views/Configuracoes.vue') },
   { path: '/:slug', component: () => import('./views/LoginLoja.vue'), meta: { publico: true } },
@@ -30,8 +30,14 @@ router.beforeEach((to) => {
   if (to.meta.publico) return true
   if (!auth.access) return '/login'
   if (to.meta.admin && auth.user?.cargo !== 'admin') return '/'
+  if (to.meta.recurso && !temRecurso(to.meta.recurso)) {
+    Object.assign(aviso, { texto: MSG_PLANO, rota: '/' })
+    return '/'
+  }
   if (to.meta.funcao && !pode(to.meta.funcao)) return '/'
 })
+// O aviso de plano vale só para a tela para onde a pessoa foi mandada; some na navegação seguinte.
+router.afterEach((to) => { if (aviso.texto && to.path !== aviso.rota) aviso.texto = '' })
 iniciarModoVisual()
 iniciarTema()   // aplica o tema salvo (cache) já na primeira pintura e atualiza pelo servidor
 iniciarPwaLoja()   // guarda o manifest/título padrão antes de qualquer troca por loja

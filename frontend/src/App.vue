@@ -5,7 +5,7 @@ import {
   ClipboardList, LayoutDashboard, LogOut, Monitor, Moon, Package, PanelLeftClose, PanelLeftOpen,
   Settings, Sun, UserCog, Users, Wallet, Wrench,
 } from 'lucide-vue-next'
-import { auth, logout, pode } from './api'
+import { auth, aviso, logout, pode, temRecurso } from './api'
 import { alternarModo, modo } from './composables/useModoVisual'
 import LogoSecreta from './components/LogoSecreta.vue'
 import PainelTema from './components/PainelTema.vue'
@@ -14,9 +14,11 @@ const route = useRoute()
 const logado = computed(() => auth.access && !route.meta.publico)
 const abas = computed(() => [
   { to: '/', t: 'Início', i: LayoutDashboard }, { to: '/os', t: 'Ordens', i: ClipboardList },
-  { to: '/clientes', t: 'Clientes', i: Users }, { to: '/estoque', t: 'Estoque', i: Package },
+  { to: '/clientes', t: 'Clientes', i: Users },
+  // Estoque e Financeiro somem se o plano da loja não os inclui (menu lateral e barra do celular).
+  ...(temRecurso('estoque') ? [{ to: '/estoque', t: 'Estoque', i: Package }] : []),
   { to: '/servicos', t: 'Serviços', i: Wrench },
-  ...(pode('financeiro.ver') ? [{ to: '/financeiro', t: 'Financeiro', i: Wallet }] : []),
+  ...(pode('financeiro.ver') && temRecurso('financeiro') ? [{ to: '/financeiro', t: 'Financeiro', i: Wallet }] : []),
   { to: '/configuracoes', t: 'Ajustes', i: Settings },
   ...(auth.user?.cargo === 'admin' ? [{ to: '/usuarios', t: 'Usuários', i: UserCog }] : []),
 ])
@@ -88,7 +90,12 @@ const ativo = 'bg-menu-ativo text-menu-fg md:shadow-[inset_3px_0_0_var(--menu-ba
       </span>
     </header>
 
-    <main class="mx-auto w-full max-w-[1100px] p-4 pb-24 md:p-6 print:max-w-none print:p-0"><RouterView /></main>
+    <main class="mx-auto w-full max-w-[1100px] p-4 pb-24 md:p-6 print:max-w-none print:p-0">
+      <div v-if="aviso.texto" class="card no-print" role="status">
+        {{ aviso.texto }} <button type="button" class="chip" @click="aviso.texto = ''">OK</button>
+      </div>
+      <RouterView />
+    </main>
   </div>
   <RouterView v-else />
   <PainelTema />

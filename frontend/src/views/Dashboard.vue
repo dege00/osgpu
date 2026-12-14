@@ -1,6 +1,6 @@
 <script setup>
 import { onMounted, ref } from 'vue'
-import { api, brl, pode, STATUS } from '../api'
+import { api, brl, limiteOsAtingido, mensagemLimiteOs, pode, STATUS } from '../api'
 const d = ref(null), erro = ref('')
 onMounted(async () => { try { d.value = await api('/dashboard/') } catch (e) { erro.value = e.message } })
 const etapas = ['em_analise', 'aguardando_peca', 'em_servico', 'finalizado']
@@ -8,7 +8,11 @@ const etapas = ['em_analise', 'aguardando_peca', 'em_servico', 'finalizado']
 <template>
   <!-- Sem saudação; o título fica só para leitores de tela. -->
   <h1 class="sr-only">Início</h1>
-  <div v-if="pode('os.criar')" class="topo" style="justify-content:flex-end"><RouterLink class="btn" to="/os/nova">Nova OS</RouterLink></div>
+  <div v-if="pode('os.criar')" class="topo" style="justify-content:flex-end">
+    <RouterLink v-if="!limiteOsAtingido()" class="btn" to="/os/nova">Nova OS</RouterLink>
+    <button v-else class="btn" type="button" disabled style="cursor:not-allowed">Nova OS</button>
+  </div>
+  <div v-if="pode('os.criar') && limiteOsAtingido()" class="erro" role="status">{{ mensagemLimiteOs() }}</div>
   <div v-if="erro" class="erro">{{ erro }}</div>
   <template v-if="d">
     <div class="grade">

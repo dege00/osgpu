@@ -1,6 +1,6 @@
 <script setup>
-import { onMounted, reactive, ref } from 'vue'
-import { api, pode, setSession } from '../api'
+import { computed, onMounted, reactive, ref } from 'vue'
+import { api, auth, pode, setSession } from '../api'
 import { urlMidia } from '../utils/midia'
 
 const f = reactive({ nome: '', telefone: '', documento: '', endereco: '', termo_garantia: '' })
@@ -11,6 +11,18 @@ const senha = reactive({ atual: '', nova: '', confirma: '' })
 const senhaErro = ref(''), senhaMsg = ref(''), trocando = ref(false)
 
 const exportando = ref(''), exportarErro = ref('')
+
+// Cartão do plano: só para loja com limite de OS ou fora do completo (o completo sem limite não vê nada).
+const plano = computed(() => {
+  const loja = auth.user?.loja
+  if (!loja?.plano || !loja.uso_os) return null
+  const { usadas, limite } = loja.uso_os
+  if (loja.plano === 'completo' && limite == null) return null
+  return {
+    rotulo: loja.plano_rotulo || loja.plano, usadas, limite,
+    pct: limite ? Math.min(100, Math.round((usadas / limite) * 100)) : 0,
+  }
+})
 
 async function carregar() {
   try {
@@ -82,6 +94,14 @@ async function exportar(tipo) {
   <h1>Configurações da assistência</h1>
   <div v-if="erro" class="erro" role="alert">{{ erro }}</div>
   <div v-if="msg" class="card" role="status">{{ msg }}</div>
+
+  <section v-if="plano" class="card">
+    <h2>Plano {{ plano.rotulo }} · <template v-if="plano.limite != null">{{ plano.usadas }} de {{ plano.limite }} OS este mês</template><template v-else>{{ plano.usadas }} OS este mês</template></h2>
+    <div v-if="plano.limite != null" role="progressbar" :aria-valuenow="plano.usadas" aria-valuemin="0" :aria-valuemax="plano.limite"
+      style="height:.5rem;border-radius:999px;background:var(--linha);overflow:hidden">
+      <div :style="{ width: plano.pct + '%', height: '100%', background: plano.pct >= 100 ? 'var(--alerta)' : 'var(--acento)' }"></div>
+    </div>
+  </section>
 
   <form v-if="pode('loja.configurar')" class="card" @submit.prevent="salvar">
     <h2>Dados que aparecem na OS e no PDF</h2>
