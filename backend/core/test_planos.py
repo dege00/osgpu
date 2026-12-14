@@ -100,7 +100,7 @@ class ContagemMensalTest(BaseTeste):
         self.criar_os()
         self.criar_os()
         self.assertEqual(planos.uso_os(self.loja), {"usadas": 2, "limite": None, "restantes": None})
-        self.loja.plano = "gratis"
+        self.loja.plano, self.loja.limite_os_mes = "gratis", None  # grátis sem exceção
         self.assertEqual(planos.uso_os(self.loja), {"usadas": 2, "limite": 10, "restantes": 8})
         self.loja.limite_os_mes = 1
         self.assertEqual(planos.uso_os(self.loja), {"usadas": 2, "limite": 1, "restantes": 0})
@@ -119,7 +119,7 @@ class EuPlanoTest(BaseTeste):
         self.assertNotIn("limite_usuarios", loja)
 
     def test_eu_em_loja_gratis(self):
-        Loja.objects.filter(pk=self.loja.pk).update(plano="gratis")
+        Loja.objects.filter(pk=self.loja.pk).update(plano="gratis", limite_os_mes=None, limite_usuarios=None)
         self.autenticar(Usuario.objects.get(pk=self.admin.pk))  # relido do banco, como numa requisição real
         loja = self.client.get("/api/auth/eu/").json()["loja"]
         self.assertEqual(loja["plano"], "gratis")
@@ -127,7 +127,7 @@ class EuPlanoTest(BaseTeste):
         self.assertEqual(loja["uso_os"]["limite"], 10)
 
     def test_patch_eu_nao_muda_plano_nem_limites(self):
-        Loja.objects.filter(pk=self.loja.pk).update(plano="gratis")
+        Loja.objects.filter(pk=self.loja.pk).update(plano="gratis", limite_os_mes=None, limite_usuarios=None)
         self.autenticar(Usuario.objects.get(pk=self.admin.pk))  # relido do banco, como numa requisição real
         r = self.client.patch("/api/auth/eu/", {
             "nome": "Nome Novo", "plano": "completo", "plano_rotulo": "Completo", "limite_os_mes": 0,

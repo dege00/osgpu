@@ -90,7 +90,14 @@ class LojaSerializer(serializers.ModelSerializer):
 
     def update(self, instance, validated_data):
         nova_logo = bool(validated_data.get("logo"))
-        loja = super().update(instance, self._processar_logo(validated_data))
+        validated_data = self._processar_logo(validated_data)
+        for campo, valor in validated_data.items():
+            setattr(instance, campo, valor)
+        # Grava só os campos enviados (todos editáveis pelo lojista): nunca regrava plano nem
+        # limites com um valor antigo em memória, se eles mudarem no banco durante a requisição.
+        if validated_data:
+            instance.save(update_fields=list(validated_data))
+        loja = instance
         if nova_logo:  # trocar a logo substitui os arquivos em /media/pwa/<id>/
             gerar_icones_pwa(loja)
         return loja
@@ -242,6 +249,7 @@ class ItemOSSerializer(OcultaCustos, serializers.ModelSerializer):
         if peca:
             if peca.loja_id != loja.id:
                 raise serializers.ValidationError("Peça inválida.")
+            planos.exigir_recurso(loja, "estoque")  # peça do estoque dá baixa: exige o recurso (403 code=plano)
             d.setdefault("descricao", peca.nome)
             if not self.instance:
                 d.setdefault("valor_unitario", peca.preco)

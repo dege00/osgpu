@@ -16,6 +16,7 @@ migration que converta o valor gravado nas lojas.
 from datetime import datetime, time
 
 from django.utils import timezone
+from rest_framework.exceptions import PermissionDenied
 
 RECURSOS = [
     ("os", "Ordens de serviço"),
@@ -44,6 +45,24 @@ PLANOS = {
 PLANO_PADRAO = "gratis"
 ESCOLHAS = [(chave, p["rotulo"]) for chave, p in PLANOS.items()]
 
+# Função (core/funcoes.py) -> recurso do plano que ela exige. Função fora daqui não depende
+# do plano (os.receber, por exemplo, vale em todos). Usado por Usuario.pode/funcoes_efetivas.
+RECURSO_DA_FUNCAO = {
+    "financeiro.ver": "financeiro",
+    "financeiro.lancar": "financeiro",
+    "dados.exportar": "exportar",
+    "estoque.editar": "estoque",
+}
+
+MENSAGEM_PLANO = "Recurso disponível em um plano superior."
+
+
+class RecursoForaDoPlano(PermissionDenied):
+    """403 com code="plano", para o frontend diferenciar de "peça ao administrador"."""
+
+    def __init__(self, detail=MENSAGEM_PLANO):
+        super().__init__({"detail": detail, "code": "plano"})
+
 
 def _plano(loja):
     # Plano desconhecido cai no grátis: na dúvida, libera o mínimo.
@@ -62,6 +81,18 @@ def recursos_do_plano(loja):
 
 def loja_tem(loja, recurso):
     return recurso in set(_plano(loja)["recursos"])
+
+
+def exigir_recurso(loja, recurso):
+    """Levanta 403 code="plano" se o plano da loja não inclui o recurso."""
+    if not loja_tem(loja, recurso):
+        raise RecursoForaDoPlano()
+
+
+def funcao_no_plano(loja, funcao):
+    """A função vale no plano da loja? (só as do RECURSO_DA_FUNCAO dependem do plano)."""
+    recurso = RECURSO_DA_FUNCAO.get(funcao)
+    return recurso is None or loja_tem(loja, recurso)
 
 
 def _limite(loja, campo):

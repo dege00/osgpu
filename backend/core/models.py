@@ -126,13 +126,14 @@ class Usuario(AbstractUser):
 
     @property
     def funcoes_efetivas(self):
+        # Funções marcadas (admin = todas) que também valem no plano da loja (core/planos.py).
         from .funcoes import TODAS
-        if self.eh_admin:
-            return list(TODAS)
-        return [f for f in TODAS if f in set(self.funcoes or [])]
+        marcadas = set(TODAS) if self.eh_admin else set(self.funcoes or [])
+        return [f for f in TODAS if f in marcadas and planos.funcao_no_plano(self.loja, f)]
 
     def pode(self, funcao):
-        return self.eh_admin or funcao in (self.funcoes or [])
+        marcada = self.eh_admin or funcao in (self.funcoes or [])
+        return marcada and planos.funcao_no_plano(self.loja, funcao)
 
 
 class PorLoja(models.Model):
