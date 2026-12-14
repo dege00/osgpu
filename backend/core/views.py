@@ -232,7 +232,17 @@ class OSViewSet(LojaViewSet):
         return OSListaSerializer if self.action == "list" else OSSerializer
 
     def perform_create(self, serializer):
-        serializer.save(loja=self.request.user.loja)
+        with transaction.atomic():
+            # Mesma trava da numeração (OrdemServico.save): criações simultâneas da loja entram
+            # uma de cada vez, então duas não passam juntas do limite do mês.
+            loja = Loja.objects.select_for_update().get(pk=self.request.user.loja_id)
+            limite = planos.limite_os_mes(loja)
+            if limite is not None and planos.os_criadas_no_mes(loja) >= limite:
+                raise PermissionDenied({
+                    "code": "limite_os",
+                    "detail": f"Limite de {limite} OS do mês atingido. Para criar mais, mude para um plano superior.",
+                })
+            serializer.save(loja=loja)
 
     @staticmethod
     def _transicionar_estoque(os_, novo):
