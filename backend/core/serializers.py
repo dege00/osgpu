@@ -244,8 +244,12 @@ class ItemOSSerializer(OcultaCustos, serializers.ModelSerializer):
         tipo = d.get("tipo") or getattr(self.instance, "tipo", None)
         peca = d.get("peca") or getattr(self.instance, "peca", None)
         servico = d.get("servico") or getattr(self.instance, "servico", None)
-        if tipo == "peca" and not peca:
-            raise serializers.ValidationError({"peca": "Escolha a peça."})
+        if tipo == ItemOS.Tipo.PECA and not peca:
+            # Peça avulsa (sem vínculo com o estoque): vale em todos os planos, não dá baixa nem
+            # devolve estoque. Precisa de descrição e de preço, que não vêm de uma peça cadastrada.
+            valor = d.get("valor_unitario", getattr(self.instance, "valor_unitario", None))
+            if valor is None or valor <= 0:
+                raise serializers.ValidationError({"valor_unitario": "Informe o valor da peça avulsa."})
         if peca:
             if peca.loja_id != loja.id:
                 raise serializers.ValidationError("Peça inválida.")
