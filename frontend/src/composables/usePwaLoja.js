@@ -56,8 +56,9 @@ function iconeApple(dados) {
   return gerado ? gerado.src.replace(/[^/]+$/, 'apple-touch-icon.png') : APPLE_PADRAO
 }
 
+// Accept */*: pedir só application/manifest+json dava 406 no backend antigo.
 async function buscarManifest(href) {
-  const r = await fetch(href, { cache: 'no-store', headers: { Accept: 'application/manifest+json' } })
+  const r = await fetch(href, { cache: 'no-store', headers: { Accept: '*/*' } })
   if (!r.ok) throw new Error('manifest')
   return r.json()
 }

@@ -12,6 +12,7 @@ from django.utils import timezone
 from rest_framework import permissions, status, viewsets
 from rest_framework.decorators import action, api_view, permission_classes, throttle_classes
 from rest_framework.exceptions import AuthenticationFailed, PermissionDenied, ValidationError
+from rest_framework.negotiation import BaseContentNegotiation
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
@@ -705,6 +706,16 @@ ICONES_PADRAO = [
 ]
 
 
+class IgnorarAccept(BaseContentNegotiation):
+    """Não recusa nenhum Accept (o padrão do DRF responde 406 ao que não está nos renderers)."""
+
+    def select_parser(self, request, parsers):
+        return parsers[0]
+
+    def select_renderer(self, request, renderers, format_suffix=None):
+        return renderers[0], renderers[0].media_type
+
+
 @api_view(["GET"])
 @permission_classes([permissions.AllowAny])
 @throttle_classes([ScopedRateThrottle])
@@ -739,6 +750,8 @@ def loja_manifest(request, slug):
     }
     return JsonResponse(manifest, content_type="application/manifest+json")
 loja_manifest.cls.throttle_scope = "publico"
+# A resposta é sempre o manifest, qualquer que seja o Accept (o navegador pode pedir só application/manifest+json).
+loja_manifest.cls.content_negotiation_class = IgnorarAccept
 
 
 @api_view(["GET"])
