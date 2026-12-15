@@ -1,11 +1,14 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
-import { api, auth, pode, setSession } from '../api'
+import { api, auth, pode, setSession, temRecurso } from '../api'
 import { urlMidia } from '../utils/midia'
 import MinhaSenha from '../components/MinhaSenha.vue'
 
 const f = reactive({ nome: '', telefone: '', documento: '', endereco: '', termo_garantia: '' })
 const erro = ref(''), msg = ref(''), salvando = ref(false)
+// Plano básico (Ajustes sem administração): o administrador altera só o nome (uma vez) e o termo de garantia.
+const edicaoLimitada = computed(() => !pode('loja.configurar') && temRecurso('ajustes') && auth.user?.cargo === 'admin')
+const nomeAlterado = computed(() => !!auth.user?.loja?.nome_alterado)
 const logoAtual = ref(''), arquivoLogo = ref(null)
 
 
@@ -58,6 +61,23 @@ async function salvar() {
   } catch (e) { erro.value = e.message } finally { salvando.value = false }
 }
 
+async function salvarLimitado() {
+  erro.value = ''; msg.value = ''
+  const body = { termo_garantia: f.termo_garantia }
+  const novoNome = f.nome.trim()
+  if (!nomeAlterado.value && novoNome && novoNome !== auth.user?.loja?.nome) {
+    if (!window.confirm(`No seu plano, o nome da loja só pode ser alterado uma vez. Mudar para "${novoNome}"?`)) return
+    body.nome = novoNome
+  }
+  salvando.value = true
+  try {
+    const u = await api('/auth/eu/', { method: 'PATCH', body })
+    setSession({ usuario: u })
+    f.nome = u.loja?.nome || f.nome
+    msg.value = 'Dados da assistência salvos.'
+  } catch (e) { erro.value = e.message } finally { salvando.value = false }
+}
+
 async function exportar(tipo) {
   exportarErro.value = ''; exportando.value = tipo
   try {
@@ -99,6 +119,14 @@ async function exportar(tipo) {
     <p v-if="logoAtual" class="mudo"><img :src="urlMidia(logoAtual)" alt="Logotipo atual" style="max-width:160px;max-height:80px;border:1px solid var(--linha);border-radius:8px;background:#fff;padding:.25rem" /></p>
 
     <button class="btn" :disabled="salvando">{{ salvando ? 'Salvando…' : 'Salvar configurações' }}</button>
+  </form>
+
+  <form v-else-if="edicaoLimitada" class="card" @submit.prevent="salvarLimitado">
+    <h2>Dados que aparecem na OS e no PDF</h2>
+    <label>Nome da assistência<input v-model="f.nome" required :disabled="nomeAlterado" /></label>
+    <p class="mudo">{{ nomeAlterado ? 'O nome da loja já foi alterado uma vez.' : 'No seu plano, o nome da loja pode ser alterado uma única vez.' }}</p>
+    <label>Termo de garantia<textarea v-model="f.termo_garantia" placeholder="Escreva o termo de garantia que vai na OS e no PDF."></textarea></label>
+    <button class="btn" :disabled="salvando">{{ salvando ? 'Salvando…' : 'Salvar' }}</button>
   </form>
 
   <MinhaSenha />

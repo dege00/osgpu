@@ -593,14 +593,45 @@ class Eu(APIView):
         return Response(UsuarioSerializer(request.user, context={"request": request}).data)
 
     def patch(self, request):
-        if not request.user.loja:
+        loja = request.user.loja
+        if not loja:
             return Response(status=403)
-        planos.exigir_recurso(request.user.loja, "administracao")  # ajustes da loja: fora do grátis
+        if not planos.loja_tem(loja, "administracao"):
+            return self._patch_limitado(request, loja)
         if not request.user.pode("loja.configurar"):
             raise PermissionDenied(PorFuncao.message)
-        s = LojaSerializer(request.user.loja, data=request.data, partial=True, context={"request": request})
+        s = LojaSerializer(loja, data=request.data, partial=True, context={"request": request})
         s.is_valid(raise_exception=True)
         s.save()
+        return Response(UsuarioSerializer(request.user, context={"request": request}).data)
+
+    # Sem a administração da loja (plano básico): o administrador altera só o termo de garantia
+    # e o nome, este uma única vez. Grátis (sem a tela Ajustes): 403 code=plano.
+    CAMPOS_LIMITADOS = ("nome", "termo_garantia")
+    CAMPOS_SO_ADMINISTRACAO = ("telefone", "documento", "endereco", "logo")
+
+    def _patch_limitado(self, request, loja):
+        planos.exigir_recurso(loja, "ajustes")
+        if not request.user.eh_admin:
+            raise PermissionDenied(PorFuncao.message)
+        if any(campo in request.data for campo in self.CAMPOS_SO_ADMINISTRACAO):
+            raise planos.RecursoForaDoPlano()
+        dados = {campo: request.data[campo] for campo in self.CAMPOS_LIMITADOS if campo in request.data}
+        with transaction.atomic():
+            bloqueada = Loja.objects.select_for_update().get(pk=loja.pk)  # duas trocas de nome juntas: só uma passa
+            s = LojaSerializer(bloqueada, data=dados, partial=True, context={"request": request})
+            s.is_valid(raise_exception=True)
+            novo_nome = s.validated_data.get("nome")
+            if novo_nome is not None and novo_nome != bloqueada.nome:
+                if bloqueada.nome_alterado:
+                    raise PermissionDenied({
+                        "code": "nome_ja_alterado",
+                        "detail": "O nome da loja já foi alterado uma vez. Para mudar de novo, fale com o suporte.",
+                    })
+                s.save(nome_alterado=True)
+            else:
+                s.save()
+        loja.refresh_from_db()
         return Response(UsuarioSerializer(request.user, context={"request": request}).data)
 
 

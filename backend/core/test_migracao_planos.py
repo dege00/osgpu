@@ -41,6 +41,9 @@ class MigracaoPlanosTest(TransactionTestCase):
         executor = MigrationExecutor(connection)
         executor.loader.build_graph()
         executor.migrate(self.migrate_to)
+        # Os modelos abaixo são os atuais: segue até a última migration (as posteriores também são aditivas).
+        executor.loader.build_graph()
+        executor.migrate(executor.loader.graph.leaf_nodes())
 
         depois = {"Loja": Loja.objects.count(), "Usuario": Usuario.objects.count(),
                   "Cliente": Cliente.objects.count(), "OrdemServico": OrdemServico.objects.count()}

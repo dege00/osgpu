@@ -60,7 +60,8 @@ class AdministracaoTest(BasePlano):
         self.entrar(plano)
         c = self.client
         return [
-            ("patch eu", c.patch("/api/auth/eu/", {"nome": f"Loja {plano} nova"}, format="json")),
+            # telefone é da administração (o básico só altera nome e termo: veja test_plano_basico_nome.py)
+            ("patch eu", c.patch("/api/auth/eu/", {"telefone": "86977776666"}, format="json")),
             ("listar usuarios", c.get("/api/usuarios/")),
             ("ver usuario", c.get(f"/api/usuarios/{outro.id}/")),
             ("editar usuario", c.patch(f"/api/usuarios/{outro.id}/", {"telefone": "86999990000"}, format="json")),
@@ -197,6 +198,9 @@ class MigracaoTermoGarantiaTest(TransactionTestCase):
         executor = MigrationExecutor(connection)
         executor.loader.build_graph()
         executor.migrate(self.migrate_to)
+        # Os modelos abaixo são os atuais: segue até a última migration (as posteriores também são aditivas).
+        executor.loader.build_graph()
+        executor.migrate(executor.loader.graph.leaf_nodes())
         termos = dict(Loja.objects.values_list("pk", "termo_garantia"))
         self.assertEqual(termos[self.ids["padrao"]], TERMO_ANTIGO)
         self.assertEqual(termos[self.ids["propria"]], "Garantia de 30 dias.")

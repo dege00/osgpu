@@ -74,6 +74,8 @@ class Loja(models.Model):
     # Exceções ao limite do plano: vazio = vale o do plano; 0 = sem limite; N = limite N.
     limite_os_mes = models.PositiveIntegerField("Limite de OS por mês", null=True, blank=True)
     limite_usuarios = models.PositiveIntegerField("Limite de usuários", null=True, blank=True)
+    # Plano básico: o lojista pode trocar o nome da loja uma única vez (o admin do Django pode desmarcar).
+    nome_alterado = models.BooleanField("Nome já alterado pelo lojista (plano básico)", default=False)
 
     def clean(self):
         from django.core.exceptions import ValidationError as DjangoValidationError
