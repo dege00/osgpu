@@ -25,6 +25,7 @@ RECURSOS = [
     ("link_cliente", "Link de acompanhamento do cliente"),
     ("whatsapp", "Envio pelo WhatsApp"),
     ("pdf", "PDF e impressão da OS"),
+    ("assinatura", "Assinatura do cliente na OS"),
     ("estoque", "Estoque de peças"),
     ("financeiro", "Financeiro"),
     ("exportar", "Exportar para Excel"),
@@ -35,11 +36,12 @@ RECURSOS = [
 
 TODOS = [chave for chave, _ in RECURSOS]
 
-# Grátis: sem PDF/impressão e sem a tela Ajustes (troca a própria senha pelo link da tela Início).
+# Grátis: sem PDF/impressão, sem assinatura do cliente e sem a tela Ajustes (troca a própria senha
+# pelo link da tela Início).
 # Básico: tem a tela Ajustes (plano e senha), mas não a administração da loja (dados, logotipo,
 # checklist, usuários) nem a exportação. A troca da própria senha vale em todos os planos.
 _GRATIS = ["os", "clientes", "servicos", "link_cliente", "whatsapp"]
-_BASICO = _GRATIS + ["pdf", "estoque", "financeiro", "ajustes"]
+_BASICO = _GRATIS + ["pdf", "assinatura", "estoque", "financeiro", "ajustes"]
 
 PLANOS = {
     "gratis": {"rotulo": "Grátis", "recursos": _GRATIS, "limite_os_mes": 10, "limite_usuarios": 1},

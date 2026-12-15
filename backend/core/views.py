@@ -229,7 +229,7 @@ class OSViewSet(LojaViewSet):
         "destroy": "os.excluir",
         "pagar": "os.receber",
     }
-    recursos = {"pdf": "pdf"}
+    recursos = {"pdf": "pdf", "assinar": "assinatura"}
 
     def get_queryset(self):
         qs = ordens_visiveis(self.request.user).select_related("cliente")
