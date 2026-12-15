@@ -19,8 +19,9 @@ const abas = computed(() => [
   ...(temRecurso('estoque') ? [{ to: '/estoque', t: 'Estoque', i: Package }] : []),
   { to: '/servicos', t: 'Serviços', i: Wrench },
   ...(pode('financeiro.ver') && temRecurso('financeiro') ? [{ to: '/financeiro', t: 'Financeiro', i: Wallet }] : []),
-  // Ajustes e Usuários: só com o recurso "administracao" (o grátis troca a senha pelo link da tela Início).
-  ...(temRecurso('administracao') ? [{ to: '/configuracoes', t: 'Ajustes', i: Settings }] : []),
+  // Ajustes: recurso "ajustes" (o grátis troca a senha pelo link da tela Início).
+  // Usuários: recurso "administracao" (só o completo).
+  ...(temRecurso('ajustes') ? [{ to: '/configuracoes', t: 'Ajustes', i: Settings }] : []),
   ...(auth.user?.cargo === 'admin' && temRecurso('administracao') ? [{ to: '/usuarios', t: 'Usuários', i: UserCog }] : []),
 ])
 

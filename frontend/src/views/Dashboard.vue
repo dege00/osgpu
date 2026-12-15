@@ -45,5 +45,5 @@ const usoOs = computed(() => {
     </RouterLink>
   </template>
   <!-- Sem a tela Ajustes (plano grátis), a troca da própria senha fica aqui. -->
-  <p v-if="!temRecurso('administracao')"><RouterLink to="/senha">Trocar minha senha</RouterLink></p>
+  <p v-if="!temRecurso('ajustes')"><RouterLink to="/senha">Trocar minha senha</RouterLink></p>
 </template>

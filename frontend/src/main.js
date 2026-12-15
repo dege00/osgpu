@@ -21,7 +21,7 @@ const routes = [
   { path: '/servicos', component: () => import('./views/Servicos.vue') },
   { path: '/financeiro', component: () => import('./views/Financeiro.vue'), meta: { funcao: 'financeiro.ver', recurso: 'financeiro' } },
   { path: '/usuarios', component: () => import('./views/Usuarios.vue'), meta: { admin: true, recurso: 'administracao' } },
-  { path: '/configuracoes', component: () => import('./views/Configuracoes.vue'), meta: { recurso: 'administracao' } },
+  { path: '/configuracoes', component: () => import('./views/Configuracoes.vue'), meta: { recurso: 'ajustes' } },
   { path: '/senha', component: () => import('./views/Senha.vue') },
   { path: '/:slug', component: () => import('./views/LoginLoja.vue'), meta: { publico: true } },
   { path: '/:pathMatch(.*)*', redirect: '/' },
