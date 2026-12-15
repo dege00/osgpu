@@ -77,23 +77,30 @@ class PorFuncao(TemLoja):
         return any(request.user.pode(f) for f in alternativas)
 
 
-class PorPlanoEFuncao(PorFuncao):
-    """Confere o plano da loja (core/planos.py) antes da função do usuário.
+class PorPlano(TemLoja):
+    """Confere o plano da loja (core/planos.py) para a ação atual da view.
 
     A view declara `recursos = {ação: "recurso"}`, no mesmo formato de `funcoes`; a chave "*"
     vale para todas as ações. Sem o recurso no plano: 403 {"detail", "code": "plano"}.
-    View sem `recursos` se comporta exatamente como PorFuncao.
     """
 
     def has_permission(self, request, view):
-        if not TemLoja.has_permission(self, request, view):
+        if not super().has_permission(request, view):
             return False
         recursos = getattr(view, "recursos", {})
         acao = getattr(view, "action", None) or request.method.lower()
         recurso = recursos.get(acao, recursos.get("*"))
         if recurso:
             planos.exigir_recurso(request.user.loja, recurso)
-        return super().has_permission(request, view)
+        return True
+
+
+class PorPlanoEFuncao(PorFuncao):
+    """Plano da loja (PorPlano) antes da função do usuário (PorFuncao).
+    View sem `recursos` se comporta exatamente como PorFuncao."""
+
+    def has_permission(self, request, view):
+        return PorPlano().has_permission(request, view) and super().has_permission(request, view)
 
 
 ESCRITA = ("create", "update", "partial_update", "destroy")
@@ -157,6 +164,7 @@ class ChecklistItemViewSet(LojaViewSet):
     serializer_class = ItemChecklistSerializer
     filterset_fields = ["categoria"]
     funcoes = exigir("loja.configurar", ESCRITA + ("reordenar",))
+    recursos = exigir("administracao", ESCRITA + ("reordenar",))  # listar continua livre (Nova OS usa)
     pagination_class = None
 
     def get_queryset(self):
@@ -221,6 +229,7 @@ class OSViewSet(LojaViewSet):
         "destroy": "os.excluir",
         "pagar": "os.receber",
     }
+    recursos = {"pdf": "pdf"}
 
     def get_queryset(self):
         qs = ordens_visiveis(self.request.user).select_related("cliente")
@@ -469,7 +478,8 @@ class LancamentoViewSet(LojaViewSet):
 
 
 class UsuarioViewSet(viewsets.ModelViewSet):
-    permission_classes = [SoAdmin]
+    permission_classes = [SoAdmin, PorPlano]
+    recursos = {"*": "administracao"}
     serializer_class = UsuarioSerializer
 
     def get_queryset(self):
@@ -585,6 +595,7 @@ class Eu(APIView):
     def patch(self, request):
         if not request.user.loja:
             return Response(status=403)
+        planos.exigir_recurso(request.user.loja, "administracao")  # ajustes da loja: fora do grátis
         if not request.user.pode("loja.configurar"):
             raise PermissionDenied(PorFuncao.message)
         s = LojaSerializer(request.user.loja, data=request.data, partial=True, context={"request": request})
@@ -597,6 +608,7 @@ class Eu(APIView):
 @permission_classes([SoAdmin])
 def catalogo_funcoes(request):
     """Lista das caixinhas da tela de usuários, agrupadas, e os modelos prontos (técnico, atendente)."""
+    planos.exigir_recurso(request.user.loja, "administracao")
     return Response({
         "grupos": [{"nome": nome, "funcoes": [{"chave": c, "rotulo": r} for c, r in itens]} for nome, itens in GRUPOS],
         "modelos": MODELOS,

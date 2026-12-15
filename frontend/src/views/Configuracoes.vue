@@ -1,16 +1,24 @@
 <script setup>
-import { onMounted, reactive, ref } from 'vue'
-import { api, pode, setSession } from '../api'
+import { computed, onMounted, reactive, ref } from 'vue'
+import { api, auth, pode, setSession } from '../api'
 import { urlMidia } from '../utils/midia'
+import MinhaSenha from '../components/MinhaSenha.vue'
 
 const f = reactive({ nome: '', telefone: '', documento: '', endereco: '', termo_garantia: '' })
 const erro = ref(''), msg = ref(''), salvando = ref(false)
 const logoAtual = ref(''), arquivoLogo = ref(null)
 
-const senha = reactive({ atual: '', nova: '', confirma: '' })
-const senhaErro = ref(''), senhaMsg = ref(''), trocando = ref(false)
 
 const exportando = ref(''), exportarErro = ref('')
+
+// Cartão do plano: só para loja fora do completo e sem limite de OS (com limite, o contador fica na tela Início).
+const plano = computed(() => {
+  const loja = auth.user?.loja
+  if (!loja?.plano || !loja.uso_os) return null
+  const { usadas, limite } = loja.uso_os
+  if (loja.plano === 'completo' || limite != null) return null
+  return { rotulo: loja.plano_rotulo || loja.plano, usadas }
+})
 
 async function carregar() {
   try {
@@ -50,18 +58,6 @@ async function salvar() {
   } catch (e) { erro.value = e.message } finally { salvando.value = false }
 }
 
-async function trocarSenha() {
-  senhaErro.value = ''; senhaMsg.value = ''
-  if (senha.nova !== senha.confirma) { senhaErro.value = 'A confirmação não confere com a nova senha.'; return }
-  trocando.value = true
-  try {
-    const t = await api('/auth/trocar-senha/', { method: 'POST', body: { senha_atual: senha.atual, nova_senha: senha.nova } })
-    setSession({ access: t.access, refresh: t.refresh })  // mantém esta sessão ativa com o par novo
-    senhaMsg.value = 'Senha alterada com sucesso.'
-    senha.atual = senha.nova = senha.confirma = ''
-  } catch (e) { senhaErro.value = e.message } finally { trocando.value = false }
-}
-
 async function exportar(tipo) {
   exportarErro.value = ''; exportando.value = tipo
   try {
@@ -83,6 +79,10 @@ async function exportar(tipo) {
   <div v-if="erro" class="erro" role="alert">{{ erro }}</div>
   <div v-if="msg" class="card" role="status">{{ msg }}</div>
 
+  <section v-if="plano" class="card">
+    <h2>Plano {{ plano.rotulo }} · {{ plano.usadas }} OS este mês</h2>
+  </section>
+
   <form v-if="pode('loja.configurar')" class="card" @submit.prevent="salvar">
     <h2>Dados que aparecem na OS e no PDF</h2>
     <label>Nome da assistência<input v-model="f.nome" required /></label>
@@ -91,7 +91,7 @@ async function exportar(tipo) {
       <label>CNPJ / CPF<input v-model="f.documento" /></label>
     </div>
     <label>Endereço<input v-model="f.endereco" /></label>
-    <label>Termo de garantia<textarea v-model="f.termo_garantia" placeholder="Ex.: Garantia de 90 dias sobre o serviço executado."></textarea></label>
+    <label>Termo de garantia<textarea v-model="f.termo_garantia" placeholder="Escreva o termo de garantia que vai na OS e no PDF."></textarea></label>
 
     <label>Logotipo (usado no PDF)
       <input type="file" accept="image/*" @change="escolherLogo" />
@@ -101,15 +101,7 @@ async function exportar(tipo) {
     <button class="btn" :disabled="salvando">{{ salvando ? 'Salvando…' : 'Salvar configurações' }}</button>
   </form>
 
-  <form class="card" @submit.prevent="trocarSenha">
-    <h2>Minha senha</h2>
-    <div v-if="senhaErro" class="erro" role="alert">{{ senhaErro }}</div>
-    <div v-if="senhaMsg" class="card" role="status">{{ senhaMsg }}</div>
-    <label>Senha atual<input v-model="senha.atual" type="password" autocomplete="current-password" required /></label>
-    <label>Nova senha<input v-model="senha.nova" type="password" autocomplete="new-password" required /></label>
-    <label>Confirmar nova senha<input v-model="senha.confirma" type="password" autocomplete="new-password" required /></label>
-    <button class="btn" :disabled="trocando">{{ trocando ? 'Alterando…' : 'Alterar senha' }}</button>
-  </form>
+  <MinhaSenha />
 
   <section v-if="pode('dados.exportar')" class="card">
     <h2>Exportar dados</h2>

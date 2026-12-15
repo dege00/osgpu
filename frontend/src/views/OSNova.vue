@@ -1,7 +1,7 @@
 <script setup>
 import { onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { api } from '../api'
+import { api, atualizarUsuario, limiteOsAtingido, mensagemLimiteOs } from '../api'
 import ChecklistEntrada from '../components/ChecklistEntrada.vue'
 const router = useRouter()
 const TIPO_KEY = 'assistec.tipo-aparelho'
@@ -33,7 +33,10 @@ function mudarCategoria() {
   else f.imei = ''
 }
 async function salvar() {
-  erro.value = ''; salvando.value = true
+  erro.value = ''
+  // Limite do mês já atingido: avisa antes de cadastrar cliente novo (o servidor recusaria a OS).
+  if (limiteOsAtingido()) { erro.value = mensagemLimiteOs(); return }
+  salvando.value = true
   try {
     if (novoCliente.value) f.cliente = (await api('/clientes/', { method: 'POST', body: cli })).id
     const body = {
@@ -44,14 +47,19 @@ async function salvar() {
       observacao_entrada: f.observacao_entrada.trim(),
     }
     const os = await api('/os/', { method: 'POST', body })
+    atualizarUsuario()   // atualiza o contador de OS do mês (uso_os)
     router.push(`/os/${os.id}`)
-  } catch (e) { erro.value = e.message } finally { salvando.value = false }
+  } catch (e) {
+    erro.value = e.message   // limite_os: a mensagem vem do servidor
+    if (e.code === 'limite_os') atualizarUsuario()
+  } finally { salvando.value = false }
 }
 </script>
 <template>
   <h1>Nova ordem de serviço</h1>
   <form @submit.prevent="salvar">
     <div v-if="erro" class="erro" role="alert">{{ erro }}</div>
+    <div v-else-if="limiteOsAtingido()" class="erro" role="status">{{ mensagemLimiteOs() }}</div>
     <div class="card">
       <h2>Cliente</h2>
       <template v-if="!novoCliente">
@@ -90,7 +98,7 @@ async function salvar() {
       <label>Opcional<textarea v-model="f.observacao_entrada" rows="4" maxlength="2000"></textarea></label>
     </div>
     <div class="acoes">
-      <button class="btn" :disabled="salvando">Abrir OS</button>
+      <button class="btn" :disabled="salvando || limiteOsAtingido()">Abrir OS</button>
       <button type="button" class="btn sec" @click="f.status = f.status === 'orcamento' ? 'em_analise' : 'orcamento'">{{ f.status === 'orcamento' ? 'Será um orçamento ✓' : 'Apenas orçamento' }}</button>
     </div>
   </form>

@@ -64,7 +64,8 @@ class Loja(models.Model):
     telefone = models.CharField(max_length=20, blank=True)
     documento = models.CharField("CNPJ/CPF", max_length=20, blank=True)
     endereco = models.CharField(max_length=200, blank=True)
-    termo_garantia = models.TextField(blank=True, default="Garantia de 90 dias sobre o serviço executado. Não cobre mau uso, queda ou contato com líquidos.")
+    # Loja nova nasce sem termo (a loja escreve o seu); as que já existiam mantêm o texto gravado.
+    termo_garantia = models.TextField(blank=True, default="")
     checklist_padrao_criado = models.BooleanField(default=False)
     logo = models.ImageField(upload_to=caminho_logo, blank=True, null=True)
     criado_em = models.DateTimeField(auto_now_add=True)

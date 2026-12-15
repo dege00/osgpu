@@ -29,12 +29,14 @@ RECURSOS = [
     ("financeiro", "Financeiro"),
     ("exportar", "Exportar para Excel"),
     ("usuarios", "Usuários extras"),
+    ("administracao", "Ajustes e usuários da loja"),
 ]
 
 TODOS = [chave for chave, _ in RECURSOS]
 
-_GRATIS = ["os", "clientes", "servicos", "link_cliente", "whatsapp", "pdf"]
-_BASICO = _GRATIS + ["estoque", "financeiro"]
+# Grátis: sem PDF/impressão e sem Ajustes/Usuários (a troca da própria senha continua livre).
+_GRATIS = ["os", "clientes", "servicos", "link_cliente", "whatsapp"]
+_BASICO = _GRATIS + ["pdf", "estoque", "financeiro", "administracao"]
 
 PLANOS = {
     "gratis": {"rotulo": "Grátis", "recursos": _GRATIS, "limite_os_mes": 10, "limite_usuarios": 1},
@@ -52,6 +54,7 @@ RECURSO_DA_FUNCAO = {
     "financeiro.lancar": "financeiro",
     "dados.exportar": "exportar",
     "estoque.editar": "estoque",
+    "loja.configurar": "administracao",
 }
 
 MENSAGEM_PLANO = "Recurso disponível em um plano superior."
