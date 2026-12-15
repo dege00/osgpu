@@ -27,7 +27,7 @@ class CatalogoTest(SimpleTestCase):
         self.assertEqual(set(planos.PLANOS["gratis"]["recursos"]),
                          {"os", "clientes", "servicos", "link_cliente", "whatsapp"})
         self.assertEqual(set(planos.PLANOS["basico"]["recursos"]) - set(planos.PLANOS["gratis"]["recursos"]),
-                         {"pdf", "estoque", "financeiro", "administracao"})
+                         {"pdf", "assinatura", "estoque", "financeiro", "ajustes"})
 
     def test_limites_decididos(self):
         self.assertEqual({p: (v["limite_os_mes"], v["limite_usuarios"]) for p, v in planos.PLANOS.items()},
@@ -127,7 +127,7 @@ class EuPlanoTest(BaseTeste):
         self.assertEqual(loja["uso_os"]["limite"], 10)
 
     def test_patch_eu_nao_muda_plano_nem_limites(self):
-        Loja.objects.filter(pk=self.loja.pk).update(plano="basico", limite_os_mes=None, limite_usuarios=None)
+        Loja.objects.filter(pk=self.loja.pk).update(plano="completo", limite_os_mes=None, limite_usuarios=None)
         self.autenticar(Usuario.objects.get(pk=self.admin.pk))  # relido do banco, como numa requisição real
         r = self.client.patch("/api/auth/eu/", {
             "nome": "Nome Novo", "plano": "completo", "plano_rotulo": "Completo", "limite_os_mes": 0,
@@ -136,10 +136,10 @@ class EuPlanoTest(BaseTeste):
         self.assertEqual(r.status_code, 200)
         self.loja.refresh_from_db()
         self.assertEqual(self.loja.nome, "Nome Novo")      # o resto do PATCH continua funcionando
-        self.assertEqual(self.loja.plano, "basico")
+        self.assertEqual(self.loja.plano, "completo")
         self.assertIsNone(self.loja.limite_os_mes)
         self.assertIsNone(self.loja.limite_usuarios)
-        self.assertEqual(r.json()["loja"]["plano"], "basico")
+        self.assertEqual(r.json()["loja"]["plano"], "completo")
 
     def test_loja_criada_sem_plano_nasce_gratis(self):
         loja = Loja.objects.create(nome="Nova")

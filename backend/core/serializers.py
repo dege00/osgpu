@@ -51,11 +51,12 @@ class LojaSerializer(serializers.ModelSerializer):
     plano_rotulo = serializers.SerializerMethodField()
     recursos = serializers.SerializerMethodField()
     uso_os = serializers.SerializerMethodField()
+    nome_alterado = serializers.ReadOnlyField()
 
     class Meta:
         model = Loja
         fields = ["id", "nome", "telefone", "documento", "endereco", "termo_garantia", "logo", "slug", "tema",
-                  "plano", "plano_rotulo", "recursos", "uso_os"]
+                  "plano", "plano_rotulo", "recursos", "uso_os", "nome_alterado"]
 
     def get_plano_rotulo(self, loja):
         return planos.rotulo_do_plano(loja)
