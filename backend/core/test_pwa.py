@@ -225,6 +225,35 @@ class ManifestLojaTest(APITestCase):
         for proibido in ("86999990000", "12345678000199", "Rua Secreta"):
             self.assertNotIn(proibido, corpo)
 
+    # None = requisição sem o cabeçalho Accept.
+    ACEITES = ("application/manifest+json", "*/*", "text/html", "application/manifest+json,*/*;q=0.8",
+               "image/png", "invalido", "", None)
+
+    def pedir(self, accept, slug="lojapwa"):
+        return self.client.get(self.url(slug), **({} if accept is None else {"HTTP_ACCEPT": accept}))
+
+    def test_responde_200_com_qualquer_accept(self):
+        for com_icones in (False, True):
+            if com_icones:
+                self.loja.logo.save("logo.png", png(), save=True)
+                self.assertTrue(gerar_icones_pwa(self.loja))
+            cache.clear()
+            esperado = self.pedir("*/*").content  # já funcionava antes: é a referência do conteúdo e dos ícones
+            self.assertEqual(b"/media/pwa/" in esperado, com_icones)
+            for accept in self.ACEITES:
+                with self.subTest(accept=accept, com_icones=com_icones):
+                    r = self.pedir(accept)
+                    self.assertEqual(r.status_code, 200)
+                    self.assertEqual(r["Content-Type"], "application/manifest+json")
+                    self.assertEqual(r.content, esperado)
+
+    def test_loja_inexistente_404_com_qualquer_accept(self):
+        for accept in self.ACEITES:
+            with self.subTest(accept=accept):
+                r = self.pedir(accept, slug="naoexiste")
+                self.assertEqual(r.status_code, 404)
+                self.assertEqual(r["Content-Type"], "application/json")
+
     def test_throttle_igual_ao_endpoint_publico(self):
         self.assertEqual(views.loja_manifest.cls.throttle_scope, "publico")
 
