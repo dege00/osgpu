@@ -22,9 +22,11 @@ class CatalogoAjusteTest(APITestCase):
     def test_gratis_sem_pdf_e_sem_administracao(self):
         gratis = set(planos.PLANOS["gratis"]["recursos"])
         self.assertEqual(gratis, {"os", "clientes", "servicos", "link_cliente", "whatsapp"})
-        for plano in ("basico", "completo"):
-            with self.subTest(plano=plano):
-                self.assertTrue({"pdf", "administracao"} <= set(planos.PLANOS[plano]["recursos"]))
+        basico = set(planos.PLANOS["basico"]["recursos"])
+        self.assertTrue({"pdf", "ajustes"} <= basico)
+        self.assertNotIn("administracao", basico)   # básico: Ajustes só com plano e senha
+        self.assertNotIn("exportar", basico)
+        self.assertTrue({"pdf", "ajustes", "administracao"} <= set(planos.PLANOS["completo"]["recursos"]))
         self.assertEqual(planos.PLANOS["completo"]["recursos"], planos.TODOS)
         self.assertEqual(planos.RECURSO_DA_FUNCAO["loja.configurar"], "administracao")
 
@@ -58,7 +60,8 @@ class AdministracaoTest(BasePlano):
         self.entrar(plano)
         c = self.client
         return [
-            ("patch eu", c.patch("/api/auth/eu/", {"nome": f"Loja {plano} nova"}, format="json")),
+            # telefone é da administração (o básico só altera nome e termo: veja test_plano_basico_nome.py)
+            ("patch eu", c.patch("/api/auth/eu/", {"telefone": "86977776666"}, format="json")),
             ("listar usuarios", c.get("/api/usuarios/")),
             ("ver usuario", c.get(f"/api/usuarios/{outro.id}/")),
             ("editar usuario", c.patch(f"/api/usuarios/{outro.id}/", {"telefone": "86999990000"}, format="json")),
@@ -70,21 +73,32 @@ class AdministracaoTest(BasePlano):
             ("excluir checklist", c.delete(f"/api/checklist-itens/{item.id}/")),
         ]
 
-    def test_gratis_recebe_403_plano_e_nada_muda(self):
-        for nome, r in self.rotas_admin("gratis"):
-            with self.subTest(rota=nome):
-                self.assert_plano(r)
-        loja = self.lojas["gratis"]
-        loja.refresh_from_db()
-        self.assertEqual(loja.nome, "Loja gratis")
-        self.assertEqual(Usuario.objects.get(username="tec_gratis").telefone, "")
-        self.assertEqual(list(ItemChecklist.objects.filter(loja=loja).values_list("nome", flat=True)), ["Liga"])
-
-    def test_basico_e_completo_funcionam(self):
-        for plano in ("basico", "completo"):
+    def test_gratis_e_basico_recebem_403_plano_e_nada_muda(self):
+        for plano in ("gratis", "basico"):
             for nome, r in self.rotas_admin(plano):
                 with self.subTest(plano=plano, rota=nome):
-                    self.assertIn(r.status_code, (200, 201, 204), getattr(r, "data", None))
+                    self.assert_plano(r)
+            loja = self.lojas[plano]
+            loja.refresh_from_db()
+            self.assertEqual(loja.nome, f"Loja {plano}")
+            self.assertEqual(Usuario.objects.get(username=f"tec_{plano}").telefone, "")
+            self.assertEqual(list(ItemChecklist.objects.filter(loja=loja).values_list("nome", flat=True)), ["Liga"])
+
+    def test_completo_funciona(self):
+        for nome, r in self.rotas_admin("completo"):
+            with self.subTest(rota=nome):
+                self.assertIn(r.status_code, (200, 201, 204), getattr(r, "data", None))
+
+    def test_basico_ve_plano_e_troca_senha_mas_nao_administra(self):
+        self.entrar("basico")
+        eu = self.client.get("/api/auth/eu/").data
+        self.assertIn("ajustes", eu["loja"]["recursos"])
+        self.assertNotIn("administracao", eu["loja"]["recursos"])
+        self.assertNotIn("loja.configurar", eu["permissoes"])   # some o formulário de dados e logotipo
+        self.assertNotIn("dados.exportar", eu["permissoes"])    # some Exportar dados
+        self.assert_plano(self.client.get("/api/exportar/clientes/"))
+        r = self.client.post("/api/auth/trocar-senha/", {"senha_atual": SENHA, "nova_senha": "OutraSenha456"}, format="json")
+        self.assertEqual(r.status_code, 200, r.data)
 
     def test_gratis_continua_lendo_o_que_precisa(self):
         self.entrar("gratis")
@@ -184,6 +198,9 @@ class MigracaoTermoGarantiaTest(TransactionTestCase):
         executor = MigrationExecutor(connection)
         executor.loader.build_graph()
         executor.migrate(self.migrate_to)
+        # Os modelos abaixo são os atuais: segue até a última migration (as posteriores também são aditivas).
+        executor.loader.build_graph()
+        executor.migrate(executor.loader.graph.leaf_nodes())
         termos = dict(Loja.objects.values_list("pk", "termo_garantia"))
         self.assertEqual(termos[self.ids["padrao"]], TERMO_ANTIGO)
         self.assertEqual(termos[self.ids["propria"]], "Garantia de 30 dias.")

@@ -11,7 +11,7 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 
 from . import planos
-from .models import Cliente, ItemOS, Loja, OrdemServico, Usuario
+from .models import Cliente, ItemOS, Loja, OrdemServico, UsoMensalOS, Usuario
 from .test_planos_travas import SENHA, BasePlano
 
 
@@ -47,15 +47,16 @@ class LimiteOSTest(BasePlano):
         self.assertEqual(OrdemServico.objects.filter(loja=self.lojas["gratis"]).count(), 10)
 
     def test_os_do_mes_anterior_nao_contam(self):
-        antigas = self.encher("gratis", 10)
-        OrdemServico.objects.filter(pk__in=[o.pk for o in antigas]).update(
-            criado_em=inicio_do_mes() - timedelta(seconds=1))
+        # As 10 OS foram abertas no último instante do mês anterior (o contador é o daquele mês).
+        with mock.patch("django.utils.timezone.now", return_value=inicio_do_mes() - timedelta(seconds=1)):
+            self.encher("gratis", 10)
         self.entrar("gratis")
         self.assertEqual(self.criar("gratis").status_code, 201)
 
     def test_primeiro_instante_do_mes_conta(self):
-        no_limite = self.encher("gratis", 10)
-        OrdemServico.objects.filter(pk__in=[o.pk for o in no_limite]).update(criado_em=inicio_do_mes())
+        with mock.patch("django.utils.timezone.now", return_value=inicio_do_mes()):
+            self.encher("gratis", 10)
+        self.assertEqual(UsoMensalOS.objects.get(loja=self.lojas["gratis"]).criadas, 10)
         self.entrar("gratis")
         self.assert_limite(self.criar("gratis"), 10)
 

@@ -74,6 +74,8 @@ class Loja(models.Model):
     # Exceções ao limite do plano: vazio = vale o do plano; 0 = sem limite; N = limite N.
     limite_os_mes = models.PositiveIntegerField("Limite de OS por mês", null=True, blank=True)
     limite_usuarios = models.PositiveIntegerField("Limite de usuários", null=True, blank=True)
+    # Plano básico: o lojista pode trocar o nome da loja uma única vez (o admin do Django pode desmarcar).
+    nome_alterado = models.BooleanField("Nome já alterado pelo lojista (plano básico)", default=False)
 
     def clean(self):
         from django.core.exceptions import ValidationError as DjangoValidationError
@@ -231,15 +233,24 @@ class OrdemServico(PorLoja):
         unique_together = [("loja", "numero")]
 
     def save(self, *args, **kwargs):
-        if not self.numero:
+        if self._state.adding:
             with transaction.atomic():
-                Loja.objects.select_for_update().get(pk=self.loja_id)  # serializa a numeração por loja
-                ultimo = OrdemServico.objects.filter(loja=self.loja).aggregate(m=Max("numero"))["m"] or 0
-                self.numero = ultimo + 1
+                Loja.objects.select_for_update().get(pk=self.loja_id)  # serializa a numeração e o contador por loja
+                if not self.numero:
+                    ultimo = OrdemServico.objects.filter(loja=self.loja).aggregate(m=Max("numero"))["m"] or 0
+                    self.numero = ultimo + 1
+                planos.registrar_os_criada(self.loja_id)  # se a criação falhar, volta junto
                 super().save(*args, **kwargs)
                 HistoricoStatus.objects.create(os=self, status=self.status)
             return
         super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        # Apagar não libera vaga: se o mês ainda não tem contador, ele nasce antes de a OS sumir.
+        # Sem travar a loja: a linha única por loja+mês já resolve criações simultâneas do contador.
+        with transaction.atomic():
+            planos.iniciar_contador_os(self.loja_id)
+            return super().delete(*args, **kwargs)
 
     def mudar_status(self, novo):
         if novo == self.status:
@@ -272,6 +283,21 @@ class OrdemServico(PorLoja):
 
     def __str__(self):
         return f"OS #{self.numero} - {self.cliente}"
+
+
+class UsoMensalOS(PorLoja):
+    """Quantas OS a loja criou em cada mês (fuso da loja). Só aumenta; usado no limite do plano (core/planos.py)."""
+    ano = models.PositiveSmallIntegerField()
+    mes = models.PositiveSmallIntegerField()
+    criadas = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["loja", "ano", "mes"], name="uniq_uso_os_loja_mes"),
+        ]
+
+    def __str__(self):
+        return f"{self.loja}: {self.criadas} OS em {self.mes:02d}/{self.ano}"
 
 
 class ItemChecklist(PorLoja):

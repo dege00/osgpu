@@ -260,7 +260,7 @@ const linkPublico = computed(() => os.value ? `${location.origin}/r/${os.value.t
       <p v-else-if="podeEditar" class="mudo">As fotos são reduzidas no celular antes do envio. Na galeria você pode escolher várias.</p>
     </div>
 
-    <div class="card">
+    <div v-if="temRecurso('assinatura')" class="card">
       <h2>Assinatura do cliente</h2>
       <img v-if="os.assinatura" :src="urlMidia(os.assinatura)" alt="Assinatura" style="max-width:300px;border:1px solid var(--linha);border-radius:8px;background:#fff" />
       <template v-if="podeEditar">

@@ -13,8 +13,9 @@ Para criar um recurso novo: adicione em RECURSOS (o plano completo ganha automat
 e inclua nos outros planos se fizer sentido. Nunca renomeie uma chave de plano sem uma
 migration que converta o valor gravado nas lojas.
 """
-from datetime import datetime, time
+from datetime import datetime, time, timedelta
 
+from django.db.models import F
 from django.utils import timezone
 from rest_framework.exceptions import PermissionDenied
 
@@ -25,18 +26,23 @@ RECURSOS = [
     ("link_cliente", "Link de acompanhamento do cliente"),
     ("whatsapp", "Envio pelo WhatsApp"),
     ("pdf", "PDF e impressão da OS"),
+    ("assinatura", "Assinatura do cliente na OS"),
     ("estoque", "Estoque de peças"),
     ("financeiro", "Financeiro"),
     ("exportar", "Exportar para Excel"),
     ("usuarios", "Usuários extras"),
-    ("administracao", "Ajustes e usuários da loja"),
+    ("ajustes", "Tela de ajustes (plano e senha)"),
+    ("administracao", "Dados da loja, logotipo, checklist e usuários"),
 ]
 
 TODOS = [chave for chave, _ in RECURSOS]
 
-# Grátis: sem PDF/impressão e sem Ajustes/Usuários (a troca da própria senha continua livre).
+# Grátis: sem PDF/impressão, sem assinatura do cliente e sem a tela Ajustes (troca a própria senha
+# pelo link da tela Início).
+# Básico: tem a tela Ajustes (plano e senha), mas não a administração da loja (dados, logotipo,
+# checklist, usuários) nem a exportação. A troca da própria senha vale em todos os planos.
 _GRATIS = ["os", "clientes", "servicos", "link_cliente", "whatsapp"]
-_BASICO = _GRATIS + ["pdf", "estoque", "financeiro", "administracao"]
+_BASICO = _GRATIS + ["pdf", "assinatura", "estoque", "financeiro", "ajustes"]
 
 PLANOS = {
     "gratis": {"rotulo": "Grátis", "recursos": _GRATIS, "limite_os_mes": 10, "limite_usuarios": 1},
@@ -113,13 +119,46 @@ def limite_usuarios(loja):
     return _limite(loja, "limite_usuarios")
 
 
-def os_criadas_no_mes(loja, hoje=None):
-    """OS da loja criadas desde o dia 1º do mês corrente (fuso da loja = TIME_ZONE)."""
+def _os_existentes_no_mes(loja_id, dia):
+    """OS que existem hoje no banco, criadas no mês de `dia` (fuso da loja = TIME_ZONE)."""
     from .models import OrdemServico
 
+    primeiro = dia.replace(day=1)
+    proximo = (primeiro + timedelta(days=32)).replace(day=1)
+    inicio, fim = (timezone.make_aware(datetime.combine(d, time.min)) for d in (primeiro, proximo))
+    return OrdemServico.objects.filter(loja_id=loja_id, criado_em__gte=inicio, criado_em__lt=fim).count()
+
+
+def os_criadas_no_mes(loja, hoje=None):
+    """OS que a loja criou no mês, pelo contador UsoMensalOS: apagar, cancelar ou pagar não diminui.
+
+    Sem contador ainda (nenhuma OS criada no mês desde que ele existe), vale a quantidade de OS
+    existentes no mês. Só lê: quem grava é iniciar_contador_os/registrar_os_criada.
+    """
+    from .models import UsoMensalOS
+
     hoje = hoje or timezone.localdate()
-    inicio = timezone.make_aware(datetime.combine(hoje.replace(day=1), time.min))
-    return OrdemServico.objects.filter(loja=loja, criado_em__gte=inicio).count()
+    criadas = UsoMensalOS.objects.filter(loja=loja, ano=hoje.year, mes=hoje.month).values_list("criadas", flat=True).first()
+    return _os_existentes_no_mes(loja.pk, hoje) if criadas is None else criadas
+
+
+def iniciar_contador_os(loja_id):
+    """Contador do mês corrente; se não existe, nasce com as OS que a loja já tem no mês."""
+    from .models import UsoMensalOS
+
+    hoje = timezone.localdate()
+    return UsoMensalOS.objects.get_or_create(
+        loja_id=loja_id, ano=hoje.year, mes=hoje.month,
+        defaults={"criadas": lambda: _os_existentes_no_mes(loja_id, hoje)})[0]
+
+
+def registrar_os_criada(loja_id):
+    """Soma 1 no contador do mês. Chamar ANTES de gravar a OS (senão ela entraria também na
+    contagem inicial), na mesma transação e com a loja travada (OrdemServico.save)."""
+    from .models import UsoMensalOS
+
+    uso = iniciar_contador_os(loja_id)
+    UsoMensalOS.objects.filter(pk=uso.pk).update(criadas=F("criadas") + 1)
 
 
 def validar_plano(valor):
