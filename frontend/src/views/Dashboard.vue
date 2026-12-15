@@ -1,9 +1,15 @@
 <script setup>
-import { onMounted, ref } from 'vue'
-import { api, brl, limiteOsAtingido, mensagemLimiteOs, pode, STATUS } from '../api'
+import { computed, onMounted, ref } from 'vue'
+import { api, auth, brl, limiteOsAtingido, mensagemLimiteOs, pode, STATUS, temRecurso } from '../api'
 const d = ref(null), erro = ref('')
 onMounted(async () => { try { d.value = await api('/dashboard/') } catch (e) { erro.value = e.message } })
 const etapas = ['em_analise', 'aguardando_peca', 'em_servico', 'finalizado']
+// Contador de OS do mês: só para loja com limite (o completo sem limite não vê).
+const usoOs = computed(() => {
+  const uso = auth.user?.loja?.uso_os
+  if (uso?.limite == null) return null
+  return { ...uso, pct: Math.min(100, Math.round((uso.usadas / uso.limite) * 100)) }
+})
 </script>
 <template>
   <!-- Sem saudação; o título fica só para leitores de tela. -->
@@ -14,6 +20,13 @@ const etapas = ['em_analise', 'aguardando_peca', 'em_servico', 'finalizado']
   </div>
   <div v-if="pode('os.criar') && limiteOsAtingido()" class="erro" role="status">{{ mensagemLimiteOs() }}</div>
   <div v-if="erro" class="erro">{{ erro }}</div>
+  <div v-if="usoOs" class="card">
+    <strong>{{ usoOs.usadas }} de {{ usoOs.limite }} OS este mês</strong>
+    <div role="progressbar" :aria-valuenow="usoOs.usadas" aria-valuemin="0" :aria-valuemax="usoOs.limite"
+      style="height:.5rem;border-radius:999px;background:var(--linha);overflow:hidden;margin-top:.4rem">
+      <div :style="{ width: usoOs.pct + '%', height: '100%', background: usoOs.pct >= 100 ? 'var(--alerta)' : 'var(--acento)' }"></div>
+    </div>
+  </div>
   <template v-if="d">
     <div class="grade">
       <div class="num destaque"><b>{{ d.abertas }}</b><span>aparelhos na bancada</span></div>
@@ -31,4 +44,6 @@ const etapas = ['em_analise', 'aguardando_peca', 'em_servico', 'finalizado']
       {{ d.estoque_baixo }} peça(s) com estoque baixo. Ver estoque.
     </RouterLink>
   </template>
+  <!-- Sem a tela Ajustes (plano grátis), a troca da própria senha fica aqui. -->
+  <p v-if="!temRecurso('administracao')"><RouterLink to="/senha">Trocar minha senha</RouterLink></p>
 </template>

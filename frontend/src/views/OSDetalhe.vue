@@ -147,7 +147,7 @@ const linkPublico = computed(() => os.value ? `${location.origin}/r/${os.value.t
   <div v-if="os">
     <div class="topo">
       <div><h1>OS #{{ os.numero }}</h1><span class="badge" :class="os.status">{{ os.status_label }}</span></div>
-      <div class="acoes"><button class="btn wpp" @click="whatsapp">Enviar no WhatsApp</button><button class="btn sec" @click="pdf">PDF</button><RouterLink class="btn sec" :to="`/os/${os.id}/imprimir`">Imprimir</RouterLink></div>
+      <div class="acoes"><button class="btn wpp" @click="whatsapp">Enviar no WhatsApp</button><template v-if="temRecurso('pdf')"><button class="btn sec" @click="pdf">PDF</button><RouterLink class="btn sec" :to="`/os/${os.id}/imprimir`">Imprimir</RouterLink></template></div>
     </div>
     <div v-if="erro" class="erro" role="alert">{{ erro }}</div><div v-if="msg" class="card" role="status">{{ msg }}</div>
 
