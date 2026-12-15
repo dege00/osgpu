@@ -53,11 +53,15 @@ class MigracaoPlanosTest(TransactionTestCase):
         self.assertIsNone(planos.limite_os_mes(loja))
         self.assertIsNone(planos.limite_usuarios(loja))
         self.assertEqual(planos.recursos_do_plano(loja), planos.TODOS)
-        self.assertEqual(planos.uso_os(loja), {"usadas": 12, "limite": None, "restantes": None})
-
         nova = Loja.objects.create(nome="Loja Nova")
         nova.refresh_from_db()
         self.assertEqual(nova.plano, "gratis")
         self.assertIsNone(nova.limite_os_mes)
         self.assertIsNone(nova.limite_usuarios)
         self.assertEqual(planos.limite_os_mes(nova), 10)
+
+        # O uso do mês lê o contador (0017): segue até a última migration para conferir.
+        executor = MigrationExecutor(connection)
+        executor.loader.build_graph()
+        executor.migrate(executor.loader.graph.leaf_nodes())
+        self.assertEqual(planos.uso_os(loja), {"usadas": 12, "limite": None, "restantes": None})

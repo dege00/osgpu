@@ -1,11 +1,12 @@
 """Etapa 1 dos planos: catálogo, limites, contagem mensal e exposição só leitura no /auth/eu/."""
 from datetime import date, datetime, timedelta
+from unittest import mock
 
 from django.test import SimpleTestCase
 from django.utils import timezone
 
 from . import planos
-from .models import Loja, OrdemServico, Usuario
+from .models import Loja, Usuario
 from .tests import BaseTeste
 
 
@@ -78,21 +79,22 @@ class FuncoesDoPlanoTest(SimpleTestCase):
 
 
 class ContagemMensalTest(BaseTeste):
-    def _mover_para(self, os_, quando):
-        OrdemServico.objects.filter(pk=os_.pk).update(criado_em=quando)
+    def _criar_em(self, quando):
+        with mock.patch("django.utils.timezone.now", return_value=quando):
+            return self.criar_os()
 
     def test_conta_so_as_os_do_mes(self):
         hoje = timezone.localdate()
         inicio_mes = timezone.make_aware(datetime.combine(hoje.replace(day=1), datetime.min.time()))
         self.criar_os()
-        self._mover_para(self.criar_os(), inicio_mes)                       # primeiro instante do mês: conta
-        self._mover_para(self.criar_os(), inicio_mes - timedelta(seconds=1))  # mês anterior: não conta
+        self._criar_em(inicio_mes)                       # primeiro instante do mês: conta
+        self._criar_em(inicio_mes - timedelta(seconds=1))  # mês anterior: não conta
         self.criar_os(loja=self.outra_loja)
         self.assertEqual(planos.os_criadas_no_mes(self.loja), 2)
         self.assertEqual(planos.os_criadas_no_mes(self.outra_loja), 1)
 
     def test_parametro_hoje(self):
-        self._mover_para(self.criar_os(), timezone.make_aware(datetime(2025, 3, 15, 12)))
+        self._criar_em(timezone.make_aware(datetime(2025, 3, 15, 12)))
         self.assertEqual(planos.os_criadas_no_mes(self.loja, hoje=date(2025, 3, 31)), 1)
         self.assertEqual(planos.os_criadas_no_mes(self.loja, hoje=date(2025, 4, 1)), 0)
 
