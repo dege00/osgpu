@@ -121,7 +121,7 @@ class LimiteOSTest(BasePlano):
         r = self.client.post(f"/api/os/{os_.id}/pagar/", {"forma": "pix"}, format="json")
         self.assertEqual(r.status_code, 200, r.data)
         self.assertEqual(r.data["status"], "pago")
-        self.assertEqual(self.client.get(f"/api/os/{os_.id}/pdf/").status_code, 200)
+        self.assert_plano(self.client.get(f"/api/os/{os_.id}/pdf/"))  # PDF não é do grátis (com ou sem limite)
         self.assertEqual(self.client.get(f"/api/os/{os_.id}/whatsapp/").status_code, 200)
         r = self.client.post("/api/itens/", {"os": outra.id, "tipo": "servico", "descricao": "Limpeza",
                                              "valor_unitario": "20.00"}, format="json")

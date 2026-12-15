@@ -58,7 +58,10 @@ async function salvar() {
     })
     msg.value = editando.value ? 'Usuário atualizado.' : 'Usuário criado.'
     cancelar(); carregar()
-  } catch (e) { erro.value = e.message } finally { salvando.value = false }
+  } catch (e) {
+    erro.value = e.message   // limite_usuarios: a explicação vem do servidor
+    if (e.code === 'limite_usuarios') window.scrollTo({ top: 0, behavior: 'smooth' })   // a mensagem fica no topo
+  } finally { salvando.value = false }
 }
 
 async function alternar(u) {

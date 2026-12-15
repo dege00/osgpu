@@ -111,7 +111,7 @@ class DashboardTest(BasePlano):
 
 
 class PermissoesFiltradasTest(BasePlano):
-    DEPENDENTES = {"financeiro.ver", "financeiro.lancar", "dados.exportar", "estoque.editar"}
+    DEPENDENTES = {"financeiro.ver", "financeiro.lancar", "dados.exportar", "estoque.editar", "loja.configurar"}
 
     def permissoes(self, plano):
         self.entrar(plano)
@@ -126,7 +126,8 @@ class PermissoesFiltradasTest(BasePlano):
         perms = self.permissoes("gratis")
         self.assertIn("os.receber", perms)
         self.assertIn("custos.ver", perms)
-        self.assertIn("loja.configurar", perms)
+        self.assertNotIn("loja.configurar", perms)   # ajustes da loja: só com o recurso administracao
+        self.assertIn("loja.configurar", self.permissoes("basico"))
 
     def test_funcao_marcada_nao_vale_fora_do_plano(self):
         u = Usuario.objects.create_user("atend_g", password=SENHA, loja=self.lojas["gratis"], cargo="atendente",
@@ -197,9 +198,16 @@ class LimiteUsuariosTest(BasePlano):
         self.assertEqual(r.data["code"], "limite_usuarios")
 
     def test_gratis_so_o_admin(self):
+        # O grátis não tem a tela de usuários (recurso administracao): nem lista nem cria.
         self.entrar("gratis")
-        self.assert_limite(self.criar("novo"))
+        self.assert_plano(self.criar("novo"))
+        self.assert_plano(self.client.get("/api/usuarios/"))
         self.assertEqual(Usuario.objects.filter(loja=self.lojas["gratis"]).count(), 1)
+
+    def test_basico_so_o_admin_e_lista_continua(self):
+        self.entrar("basico")
+        self.assert_limite(self.criar("novo"))
+        self.assertEqual(Usuario.objects.filter(loja=self.lojas["basico"]).count(), 1)
         self.assertEqual(self.client.get("/api/usuarios/").status_code, 200)  # listar continua permitido
 
     def test_completo_ate_3(self):
@@ -215,8 +223,8 @@ class LimiteUsuariosTest(BasePlano):
         self.assert_limite(self.criar("novo"))
 
     def test_excecao_0_sem_limite_e_excecao_n(self):
-        Loja.objects.filter(pk=self.lojas["gratis"].pk).update(limite_usuarios=0)
-        self.entrar("gratis")
+        Loja.objects.filter(pk=self.lojas["basico"].pk).update(limite_usuarios=0)
+        self.entrar("basico")
         for i in range(5):
             self.assertEqual(self.criar(f"livre{i}").status_code, 201)
         Loja.objects.filter(pk=self.lojas["completo"].pk).update(limite_usuarios=2)
@@ -234,8 +242,8 @@ class LimiteUsuariosTest(BasePlano):
 
 class PatchLojaNaoRegravaPlanoTest(BasePlano):
     def test_plano_trocado_durante_o_patch_nao_volta(self):
-        loja = self.lojas["gratis"]
-        admin = Usuario.objects.select_related("loja").get(pk=self.admins["gratis"].pk)  # loja lida como "gratis"
+        loja = self.lojas["basico"]
+        admin = Usuario.objects.select_related("loja").get(pk=self.admins["basico"].pk)  # loja lida como "basico"
         self.client.force_authenticate(user=admin)
         original = LojaSerializer.validate
 
@@ -247,7 +255,7 @@ class PatchLojaNaoRegravaPlanoTest(BasePlano):
         with mock.patch.object(LojaSerializer, "validate", autospec=True, side_effect=trocar_plano_no_meio):
             r = self.client.patch("/api/auth/eu/", {"nome": "Nome Novo", "telefone": "86988887777"}, format="json")
         self.assertEqual(r.status_code, 200, r.data)
-        self.assertEqual(admin.loja.plano, "gratis")  # a instância em memória continuava velha
+        self.assertEqual(admin.loja.plano, "basico")  # a instância em memória continuava velha
         loja.refresh_from_db()
         self.assertEqual((loja.nome, loja.telefone), ("Nome Novo", "86988887777"))
         self.assertEqual((loja.plano, loja.limite_os_mes, loja.limite_usuarios), ("completo", 0, 7))

@@ -2,7 +2,7 @@
 import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import Assinatura from '../components/Assinatura.vue'
-import { api, brl, dataBR, dataHoraBR, pode, STATUS } from '../api'
+import { api, brl, dataBR, dataHoraBR, pode, STATUS, temRecurso } from '../api'
 import { comprimirImagem } from '../utils/imagem'
 import { urlMidia } from '../utils/midia'
 const route = useRoute(), router = useRouter()
@@ -10,7 +10,8 @@ const os = ref(null), pecas = ref([]), servicos = ref([]), erro = ref(''), msg =
 const inputCamera = ref(null), inputGaleria = ref(null)
 const enviandoFoto = ref(false), fotoAtual = ref(0), fotoTotal = ref(0), fotoSalvando = ref(null)
 const LIMITE_FOTO_ORIGINAL = 20 * 1024 * 1024
-const item = reactive({ tipo: 'servico', peca: '', servico: '', descricao: '', quantidade: 1, valor_unitario: '' })
+// tipo 'avulsa' só existe na tela: vai ao servidor como tipo "peca" sem o campo peca (sem vínculo com o estoque).
+const item = reactive({ tipo: 'servico', peca: '', servico: '', descricao: '', quantidade: 1, valor_unitario: '', custo_unitario: '' })
 const servicoAvulso = computed(() => item.tipo === 'servico' && item.servico === 'outro')
 const forma = ref('pix'), valorPagamento = ref('')
 const itemEdit = reactive({ id: null, quantidade: 1, valor_unitario: '' })
@@ -33,13 +34,12 @@ onMounted(async () => {
   document.addEventListener('visibilitychange', aoVoltar)
   window.addEventListener('pageshow', aoVoltar)
   await carregar()
-  try {
-    const [rsPecas, rsServicos] = await Promise.all([
-      api('/pecas/?page_size=200'), api('/servicos/?ativo=true&page_size=200'),
-    ])
-    pecas.value = rsPecas.results
-    servicos.value = rsServicos.results
-  } catch (e) { erro.value = e.message }
+  // Cada lista carrega por conta própria: uma falha não derruba a outra nem a tela.
+  // Peças do estoque só com o recurso "estoque" no plano.
+  const listas = [api('/servicos/?ativo=true&page_size=200').then((r) => { servicos.value = r.results })]
+  if (temRecurso('estoque')) listas.push(api('/pecas/?page_size=200').then((r) => { pecas.value = r.results }))
+  const falhas = (await Promise.allSettled(listas)).filter((r) => r.status === 'rejected')
+  if (falhas.length && !erro.value) erro.value = falhas[0].reason?.message || 'Erro ao carregar as listas.'
 })
 onUnmounted(() => {
   document.removeEventListener('visibilitychange', aoVoltar)
@@ -51,11 +51,14 @@ const salvarLaudo = wrap(async () => { await api(`/os/${os.value.id}/`, { method
 const addItem = wrap(async () => {
   const body = { os: os.value.id, tipo: item.tipo, quantidade: item.quantidade }
   if (item.tipo === 'peca') body.peca = item.peca
-  else if (servicoAvulso.value) { body.descricao = item.descricao; body.valor_unitario = item.valor_unitario || 0 }
+  else if (item.tipo === 'avulsa') {
+    Object.assign(body, { tipo: 'peca', descricao: item.descricao, valor_unitario: item.valor_unitario })
+    if (pode('custos.ver') && item.custo_unitario !== '') body.custo_unitario = item.custo_unitario
+  } else if (servicoAvulso.value) { body.descricao = item.descricao; body.valor_unitario = item.valor_unitario || 0 }
   else if (item.servico) body.servico = item.servico
   else { erro.value = 'Escolha um serviço.'; return }
   await api('/itens/', { method: 'POST', body })
-  Object.assign(item, { peca: '', servico: '', descricao: '', quantidade: 1, valor_unitario: '' })
+  Object.assign(item, { peca: '', servico: '', descricao: '', quantidade: 1, valor_unitario: '', custo_unitario: '' })
   await carregar()
 })
 const delItem = wrap(async (id) => { await api(`/itens/${id}/`, { method: 'DELETE' }); await carregar() })
@@ -144,7 +147,7 @@ const linkPublico = computed(() => os.value ? `${location.origin}/r/${os.value.t
   <div v-if="os">
     <div class="topo">
       <div><h1>OS #{{ os.numero }}</h1><span class="badge" :class="os.status">{{ os.status_label }}</span></div>
-      <div class="acoes"><button class="btn wpp" @click="whatsapp">Enviar no WhatsApp</button><button class="btn sec" @click="pdf">PDF</button><RouterLink class="btn sec" :to="`/os/${os.id}/imprimir`">Imprimir</RouterLink></div>
+      <div class="acoes"><button class="btn wpp" @click="whatsapp">Enviar no WhatsApp</button><template v-if="temRecurso('pdf')"><button class="btn sec" @click="pdf">PDF</button><RouterLink class="btn sec" :to="`/os/${os.id}/imprimir`">Imprimir</RouterLink></template></div>
     </div>
     <div v-if="erro" class="erro" role="alert">{{ erro }}</div><div v-if="msg" class="card" role="status">{{ msg }}</div>
 
@@ -193,16 +196,20 @@ const linkPublico = computed(() => os.value ? `${location.origin}/r/${os.value.t
       </table>
       <form v-if="podeEditar" @submit.prevent="addItem" style="margin-top:1rem">
         <div class="linha2">
-          <label>Tipo<select v-model="item.tipo"><option value="servico">Serviço</option><option value="peca">Peça do estoque</option></select></label>
+          <label>Tipo<select v-model="item.tipo"><option value="servico">Serviço</option><option v-if="temRecurso('estoque')" value="peca">Peça do estoque</option><option value="avulsa">Peça avulsa</option></select></label>
           <label v-if="item.tipo === 'peca'">Peça<select v-model="item.peca" required><option value="" disabled>Escolha…</option><option v-for="p in pecas" :key="p.id" :value="p.id">{{ p.nome }} ({{ p.quantidade }} un · {{ brl(p.preco) }})</option></select></label>
           <label v-else-if="item.tipo === 'servico'">Serviço<select v-model="item.servico" required><option value="" disabled>Escolha…</option><option v-for="s in servicos" :key="s.id" :value="s.id">{{ s.nome }} ({{ brl(s.preco) }})</option><option value="outro">Outro serviço (digitar)</option></select></label>
         </div>
         <div class="linha2">
-          <label v-if="item.tipo === 'peca' || servicoAvulso">Descrição<input v-model="item.descricao" required /></label>
+          <label v-if="item.tipo === 'peca' || item.tipo === 'avulsa' || servicoAvulso">Descrição<input v-model="item.descricao" required /></label>
           <label>Quantidade<input v-model.number="item.quantidade" type="number" min="1" /></label>
         </div>
         <div v-if="servicoAvulso" class="linha2">
           <label>Valor unitário<input v-model="item.valor_unitario" type="number" step="0.01" min="0" /></label>
+        </div>
+        <div v-if="item.tipo === 'avulsa'" class="linha2">
+          <label>Valor unitário<input v-model="item.valor_unitario" type="number" step="0.01" min="0.01" required /></label>
+          <label v-if="pode('custos.ver')">Custo unitário (opcional)<input v-model="item.custo_unitario" type="number" step="0.01" min="0" /></label>
         </div>
         <button class="btn sec">Adicionar item</button>
       </form>

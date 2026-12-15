@@ -60,9 +60,10 @@ export async function api(path, { method = 'GET', body, form, blob } = {}, retry
   if (r.status === 204) return null
   if (!r.ok) {
     const data = await r.json().catch(() => null)
-    const msg = data?.detail || (data && Object.entries(data).map(([k, v]) => (k === 'non_field_errors' ? '' : k + ': ') + [].concat(v).join(' ')).filter(Boolean).join(' | ')) || 'Erro inesperado'
+    const msg = mensagemDoPlano(r.status, data) || data?.detail || (data && Object.entries(data).map(([k, v]) => (k === 'non_field_errors' ? '' : k + ': ') + [].concat(v).join(' ')).filter(Boolean).join(' | ')) || 'Erro inesperado'
     const erro = new Error(msg)
     erro.status = r.status
+    erro.code = data?.code
     throw erro
   }
   if (blob) return r.blob()
@@ -72,6 +73,31 @@ export async function api(path, { method = 'GET', body, form, blob } = {}, retry
 // Funções liberadas para o usuário (veja backend/core/funcoes.py). Só esconde menus e botões:
 // quem garante a permissão de verdade é o backend, que confere cada requisição.
 export const pode = (funcao) => !!auth.user?.permissoes?.includes(funcao)
+
+// Plano da loja (backend/core/planos.py). Também só esconde: o servidor responde 403 de qualquer jeito.
+// Sem a lista "recursos" (app em cache de uma versão antiga), não esconde nada: o servidor decide.
+export const temRecurso = (recurso) => {
+  const recursos = auth.user?.loja?.recursos
+  return Array.isArray(recursos) ? recursos.includes(recurso) : true
+}
+
+export const MSG_PLANO = 'Este recurso não está no seu plano.'
+
+// 403 do plano: "plano" ganha um texto fixo; os limites trazem a explicação do próprio servidor.
+function mensagemDoPlano(status, data) {
+  if (status !== 403 || !data?.code) return ''
+  if (data.code === 'plano') return MSG_PLANO
+  if (data.code === 'limite_os' || data.code === 'limite_usuarios') return data.detail || MSG_PLANO
+  return ''
+}
+
+// Limite de OS do mês (uso_os vem do /auth/eu/). Sem os dados, não bloqueia nada.
+export const limiteOsAtingido = () => auth.user?.loja?.uso_os?.restantes === 0
+export const mensagemLimiteOs = () =>
+  `Limite de ${auth.user?.loja?.uso_os?.limite} OS do mês atingido. Para criar mais, mude para um plano superior.`
+
+// Aviso curto no topo da tela (ex.: ao ser redirecionado de uma página fora do plano).
+export const aviso = reactive({ texto: '' })
 
 // Recarrega o usuário (e as funções dele) do servidor: mudanças feitas pelo administrador
 // aparecem ao reabrir o sistema, sem precisar sair e entrar de novo.

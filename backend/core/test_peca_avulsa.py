@@ -115,12 +115,16 @@ class PecaAvulsaTest(BasePlano):
     # --- saídas: PDF, WhatsApp, link do cliente, pagamento, painel ------------------------
 
     def test_pdf_whatsapp_e_link_do_cliente(self):
+        # PDF saiu do grátis: lá recebe 403 code=plano; no básico o PDF sai com a peça avulsa.
+        self.entrar("basico")
+        self.avulsa("basico")
+        pdf = self.client.get(f"/api/os/{self.os['basico'].id}/pdf/")
+        self.assertEqual(pdf.status_code, 200)
+        self.assertEqual(pdf["Content-Type"], "application/pdf")
         self.entrar("gratis")
         self.avulsa("gratis")
         os_ = self.os["gratis"]
-        pdf = self.client.get(f"/api/os/{os_.id}/pdf/")
-        self.assertEqual(pdf.status_code, 200)
-        self.assertEqual(pdf["Content-Type"], "application/pdf")
+        self.assert_plano(self.client.get(f"/api/os/{os_.id}/pdf/"))
         self.status("gratis", "orcamento")
         wpp = self.client.get(f"/api/os/{os_.id}/whatsapp/")
         self.assertEqual(wpp.status_code, 200)

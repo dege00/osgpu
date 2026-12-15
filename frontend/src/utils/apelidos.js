@@ -3,7 +3,7 @@
 export const APELIDOS_RESERVADOS = [
   'login', 'os', 'clientes', 'estoque', 'servicos', 'financeiro', 'usuarios',
   'configuracoes', 'r', 'api', 'admin', 'media', 'static', 'assets', 'sw.js',
-  'manifest.webmanifest', 'favicon.ico', 'robots.txt',
+  'manifest.webmanifest', 'favicon.ico', 'robots.txt', 'senha',
 ]
 
 const RESERVADOS = new Set(APELIDOS_RESERVADOS)
