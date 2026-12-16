@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+{# Página pública da vitrine. CSS e JS embutidos de propósito (nada de /assets, CDN ou fonte externa). #}
+{# Todo texto do lojista passa pelo escape automático: nunca desligue o escape aqui. #}
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ titulo }}{% if estado == "catalogo" %} | Catálogo{% endif %}</title>
+<meta name="theme-color" content="{{ cor_topo }}">
+<meta name="format-detection" content="telephone=no">
+{% if noindex %}<meta name="robots" content="noindex">{% endif %}
+{% if estado == "catalogo" %}
+<meta name="description" content="{{ sobre|default:'Produtos e serviços' }}">
+<meta property="og:type" content="website">
+<meta property="og:title" content="{{ titulo }}">
+<meta property="og:description" content="{{ sobre|default:'Produtos e serviços' }}">
+{% if logo %}<meta property="og:image" content="{{ logo }}">{% endif %}
+<meta property="og:url" content="{{ og_url }}">
+{% endif %}
+{% if logo %}<link rel="icon" href="{{ logo }}">{% endif %}
+<style nonce="{{ nonce }}">
+:root{--topo:{{ cor_topo }};--sobre-topo:{{ sobre_topo }};--destaque:{{ cor_destaque }};--sobre-destaque:{{ sobre_destaque }};
+--texto:#1B2420;--suave:#5C6862;--linha:#DFE4E0;--borda:#8A968F;--fundo:#F4F6F4}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;min-height:100vh;display:flex;flex-direction:column;background:var(--fundo);color:var(--texto);
+font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;-webkit-text-size-adjust:100%}
+h1,h2,p{margin:0;overflow-wrap:anywhere}
+a{color:inherit}
+:focus-visible{outline:3px solid var(--texto);outline-offset:2px}
+.topo :focus-visible{outline-color:var(--sobre-topo)}
+.previa{background:#FFE08A;color:#3A2B00;padding:.6rem 1rem;text-align:center;font-weight:600;font-size:.9rem}
+.topo{background:var(--topo);color:var(--sobre-topo);padding:1.75rem 1rem 1.5rem;text-align:center}
+.logo{display:block;width:88px;height:88px;margin:0 auto .75rem;border-radius:50%;object-fit:contain;background:#fff;
+border:3px solid #fff}
+.iniciais{display:flex;align-items:center;justify-content:center;background:var(--destaque);color:var(--sobre-destaque);
+font-size:1.9rem;font-weight:700}
+h1{font-size:1.45rem;line-height:1.2}
+.sobre{margin:.5rem auto 0;max-width:34rem;font-size:.95rem;white-space:pre-line}
+.whats{display:inline-flex;align-items:center;justify-content:center;gap:.5rem;margin-top:1.1rem;min-height:52px;
+padding:.75rem 1.5rem;border-radius:999px;background:var(--destaque);color:var(--sobre-destaque);
+font-size:1.05rem;font-weight:700;text-decoration:none}
+.whats svg{width:22px;height:22px;flex:none}
+.aviso{margin-top:1rem;font-size:.95rem;font-weight:600}
+main{flex:1;width:100%;max-width:60rem;margin:0 auto;padding:1rem}
+.filtros{margin-bottom:1rem}
+.busca{display:block;width:100%;min-height:46px;padding:.6rem .9rem;border:1px solid var(--borda);border-radius:10px;
+background:#fff;color:inherit;font:inherit}
+.categorias{display:flex;gap:.5rem;margin-top:.5rem;padding:4px;overflow-x:auto}
+.categorias button{flex:none;min-height:40px;padding:.35rem 1rem;border:1px solid var(--borda);border-radius:999px;
+background:#fff;color:inherit;font:inherit;font-size:.92rem;cursor:pointer}
+.categorias button[aria-pressed=true]{background:var(--destaque);border-color:var(--destaque);color:var(--sobre-destaque)}
+.grade{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.75rem;margin:0;padding:0;list-style:none}
+.cartao{position:relative;display:flex;flex-direction:column;height:100%;overflow:hidden;border:1px solid var(--linha);
+border-radius:14px;background:#fff;text-decoration:none}
+.foto{display:flex;align-items:center;justify-content:center;width:100%;aspect-ratio:1;object-fit:cover;
+background:#E7ECE8;color:#93A099}
+.foto svg{width:38%}
+.apagado .foto{opacity:.5}
+.selo{position:absolute;top:.5rem;left:.5rem;padding:.15rem .6rem;border-radius:999px;background:var(--destaque);
+color:var(--sobre-destaque);font-size:.75rem;font-weight:700}
+.selo.esgotado{left:auto;right:.5rem;background:#3B4540;color:#fff}
+.dados{display:flex;flex-direction:column;flex:1;gap:.25rem;padding:.7rem .75rem .8rem}
+.nome{font-size:.98rem;line-height:1.3;font-weight:600}
+.descricao{color:var(--suave);font-size:.85rem;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.preco{margin-top:auto;padding-top:.3rem;font-size:1.05rem;font-weight:700}
+.vazio{padding:2.5rem 1rem;text-align:center;color:var(--suave)}
+.recado{max-width:30rem;margin:0 auto;padding:2.5rem 1rem;text-align:center}
+.recado h1,.recado h2{margin-bottom:.5rem;font-size:1.3rem}
+footer{padding:1.25rem 1rem 1.75rem;text-align:center;color:var(--suave);font-size:.85rem}
+footer p+p{margin-top:.3rem}
+@media (min-width:640px){.grade{grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem}}
+@media (min-width:900px){.grade{grid-template-columns:repeat(4,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+{% if previa %}<p class="previa">Prévia: só você está vendo</p>{% endif %}
+{% if estado == "nao_encontrada" %}
+<main>
+  <div class="recado">
+    <h1>Loja não encontrada</h1>
+    <p>Confira se o endereço está certo ou peça o link para a loja.</p>
+    <a class="whats" href="{{ site_dukon }}">Ir para dukon.tech</a>
+  </div>
+</main>
+{% else %}
+<header class="topo">
+  {% if logo %}<img class="logo" src="{{ logo }}" alt="" width="88" height="88" loading="lazy">{% else %}<div class="logo iniciais" aria-hidden="true">{{ iniciais }}</div>{% endif %}
+  <h1>{{ titulo }}</h1>
+  {% if estado == "catalogo" %}
+  {% if sobre %}<p class="sobre">{{ sobre }}</p>{% endif %}
+  {% if whatsapp %}{% include "core/_vitrine_whats.html" %}{% else %}<p class="aviso">Contato indisponível no momento</p>{% endif %}
+  {% endif %}
+</header>
+{% if estado == "indisponivel" %}
+<main>
+  <div class="recado">
+    <h2>Catálogo indisponível no momento</h2>
+    {% if whatsapp %}<p>Fale direto com a loja.</p>{% include "core/_vitrine_whats.html" %}{% else %}<p>Tente de novo mais tarde.</p>{% endif %}
+  </div>
+</main>
+{% else %}
+<main>
+  {% if cartoes %}
+  <div class="filtros" id="filtros" hidden>
+    <input class="busca" id="busca" type="search" placeholder="Buscar no catálogo" aria-label="Buscar no catálogo" autocomplete="off">
+    {% if categorias %}
+    <div class="categorias" role="group" aria-label="Categorias">
+      <button type="button" data-grupo="" aria-pressed="true">Todos</button>
+      {% for categoria in categorias %}<button type="button" data-grupo="{{ forloop.counter0 }}" aria-pressed="false">{{ categoria }}</button>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </div>
+  <ul class="grade">
+    {% for c in cartoes %}
+    <li data-grupo="{{ c.grupo|default_if_none:'' }}">
+      {% if c.link %}<a class="cartao{% if c.esgotado %} apagado{% endif %}" href="{{ c.link }}" target="_blank" rel="noopener">{% else %}<div class="cartao{% if c.esgotado %} apagado{% endif %}">{% endif %}
+        {% if c.foto %}<img class="foto" src="{{ c.foto }}" alt="" loading="lazy">{% else %}<div class="foto" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M3 8l9-5 9 5v8l-9 5-9-5zM3 8l9 5 9-5M12 13v8"/></svg></div>{% endif %}
+        {% if c.destaque %}<span class="selo">Destaque</span>{% endif %}
+        {% if c.esgotado %}<span class="selo esgotado">Esgotado</span>{% endif %}
+        <div class="dados">
+          <h2 class="nome">{{ c.nome }}</h2>
+          {% if c.descricao %}<p class="descricao">{{ c.descricao }}</p>{% endif %}
+          <p class="preco">{{ c.preco }}</p>
+        </div>
+      {% if c.link %}</a>{% else %}</div>{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  <p class="vazio" id="vazio" role="status" hidden>Nenhum item encontrado. Tente outra palavra ou categoria.</p>
+  {% else %}
+  <p class="vazio">O catálogo ainda não tem itens.</p>
+  {% endif %}
+</main>
+{% endif %}
+<footer>
+  {% if estado == "catalogo" %}<p>Preços podem mudar. Confirme pelo WhatsApp.</p>{% endif %}
+  <p>Catálogo feito com <a href="{{ site_dukon }}">OSGPU</a></p>
+</footer>
+{% endif %}
+{% if estado == "catalogo" and cartoes %}
+<script nonce="{{ nonce }}">
+(function () {
+  var busca = document.getElementById('busca')
+  var botoes = [].slice.call(document.querySelectorAll('.categorias button'))
+  var vazio = document.getElementById('vazio')
+  var grupo = ''
+  function simples(texto) { return texto.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim() }
+  var itens = [].map.call(document.querySelectorAll('.grade > li'), function (li) {
+    return { li: li, nome: simples(li.querySelector('.nome').textContent), grupo: li.getAttribute('data-grupo') }
+  })
+  function filtrar() {
+    var termo = simples(busca.value), achou = false
+    itens.forEach(function (i) {
+      var mostra = (!grupo || i.grupo === grupo) && i.nome.indexOf(termo) >= 0
+      i.li.hidden = !mostra
+      achou = achou || mostra
+    })
+    vazio.hidden = achou
+  }
+  busca.addEventListener('input', filtrar)
+  botoes.forEach(function (botao) {
+    botao.addEventListener('click', function () {
+      grupo = botao.getAttribute('data-grupo')
+      botoes.forEach(function (b) { b.setAttribute('aria-pressed', String(b === botao)) })
+      filtrar()
+    })
+  })
+  document.getElementById('filtros').hidden = false
+  filtrar()
+})()
+</script>
+{% endif %}
+</body>
+</html>

@@ -230,7 +230,7 @@ class FotoTest(BaseVitrine):
         exif.get_ifd(0x8825).update({1: "S", 2: (5.0, 5.0, 0.0)})  # GPS
         r = self.enviar_foto(self.produto, imagem((2000, 1000), exif=exif.tobytes(), icc_profile=b"perfil"))
         self.assertEqual(r.status_code, 200, r.data)
-        self.assertRegex(r.data["foto"], rf"^/media/vitrine/{self.produto.loja_id}/[0-9a-f]{{32}}\.webp$")
+        self.assertRegex(r.data["foto"], r"^/media/vitrine/[0-9a-f]{16}/[0-9a-f]{32}\.webp$")
         conteudo = self.caminho().read_bytes()
         with Image.open(BytesIO(conteudo)) as img:
             self.assertEqual((img.format, img.size), ("WEBP", (400, 800)))

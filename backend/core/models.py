@@ -12,6 +12,7 @@ from django.db.models.functions import Lower
 from django.db.models.signals import post_delete
 from django.dispatch import receiver
 from django.utils import timezone
+from django.utils.crypto import salted_hmac
 from rest_framework.exceptions import ValidationError
 
 from . import planos
@@ -59,8 +60,12 @@ def caminho_login_video(instance, filename):
 
 
 def caminho_foto_vitrine(instance, filename):
-    """Sempre WebP (processar_foto_vitrine), com nome novo a cada envio."""
-    return f"vitrine/{instance.loja_id}/{uuid.uuid4().hex}.webp"
+    """Sempre WebP (processar_foto_vitrine), com nome novo a cada envio.
+
+    A pasta é um código fixo da loja, e não o id dela: o endereço aparece na página pública.
+    """
+    pasta = salted_hmac("core.vitrine.pasta", str(instance.loja_id)).hexdigest()[:16]
+    return f"vitrine/{pasta}/{uuid.uuid4().hex}.webp"
 
 
 class Loja(models.Model):

@@ -1,6 +1,7 @@
 """API do lojista para a vitrine (autenticada; cada loja só vê o que é dela)."""
 from django.db import transaction
 from django.shortcuts import get_object_or_404
+from django.urls import reverse
 from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
@@ -12,10 +13,16 @@ from .imagens import processar_foto_vitrine
 from .models import ProdutoVitrine, Servico, Vitrine, apagar_arquivo_apos_commit
 from .serializers import ProdutoVitrineSerializer, ServicoVitrineSerializer, VitrineSerializer
 from .views import ESCRITA, LojaViewSet, PorPlanoEFuncao, exigir
-from .vitrine import (exigir_vaga_foto, exigir_vaga_item, link_da_vitrine, normalizar_whatsapp, travar_loja,
-                      whatsapp_da_vitrine)
+from .vitrine import (MINUTOS_PREVIA, exigir_vaga_foto, exigir_vaga_item, gerar_token_previa, link_da_vitrine,
+                      normalizar_whatsapp, travar_loja, whatsapp_da_vitrine)
 
 FUNCAO = "vitrine.editar"
+
+
+def exigir_apelido(loja):
+    if not loja.slug:
+        raise ValidationError({"code": "sem_apelido",
+                               "detail": "Sua loja ainda não tem um apelido (endereço próprio). Fale com o suporte."})
 
 
 class VitrineView(APIView):
@@ -56,12 +63,23 @@ class VitrineView(APIView):
 
     @staticmethod
     def _exigir_publicavel(loja, vitrine):
-        if not loja.slug:
-            raise ValidationError({"code": "sem_apelido",
-                                   "detail": "Sua loja ainda não tem um apelido (endereço próprio). Fale com o suporte."})
+        exigir_apelido(loja)
         if not whatsapp_da_vitrine(loja, vitrine):
             raise ValidationError({"code": "whatsapp_vitrine",
                                    "detail": "Informe um WhatsApp válido, com DDD, para publicar a vitrine."})
+
+
+class VitrinePreviaView(APIView):
+    """Link temporário para o lojista ver a página mesmo sem publicar ("Ver como cliente")."""
+    permission_classes = [PorPlanoEFuncao]
+    recursos = {"*": "vitrine"}
+    funcoes = exigir(FUNCAO, ("get",))
+
+    def get(self, request):
+        loja = request.user.loja
+        exigir_apelido(loja)
+        return Response({"link": f"{reverse('vitrine', args=[loja.slug])}?previa={gerar_token_previa(loja)}",
+                         "validade_minutos": MINUTOS_PREVIA})
 
 
 class ProdutoVitrineViewSet(LojaViewSet):

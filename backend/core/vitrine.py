@@ -4,15 +4,20 @@ Os limites de cada plano ficam em core/planos.py; a API do lojista, em core/vitr
 """
 import re
 import unicodedata
+from urllib.parse import quote
 
 from django.conf import settings
+from django.core import signing
 from rest_framework.exceptions import PermissionDenied
 
 from . import planos
 from .fields import url_relativa_media
 from .models import Loja, ProdutoVitrine, Servico, Vitrine
+from .pdf import brl
 
 CATEGORIA_SERVICOS = "Serviços"
+SALT_PREVIA = "vitrine-previa"
+MINUTOS_PREVIA = 30
 # 55 + DDD (sem zeros) + 8 ou 9 dígitos.
 _RE_WHATSAPP = re.compile(r"55[1-9]{2}\d{8,9}")
 
@@ -33,6 +38,33 @@ def whatsapp_da_vitrine(loja, vitrine=None):
 
 def link_da_vitrine(loja):
     return f"{settings.VITRINE_URL_BASE}/{loja.slug}" if loja.slug else None
+
+
+def texto_preco(preco):
+    return "Consulte" if preco is None else brl(preco)
+
+
+def link_whatsapp(numero, texto):
+    return f"https://wa.me/{numero}?text={quote(texto, safe='')}"
+
+
+def mensagem_do_item(loja, vitrine, item):
+    """Texto que o cliente envia ao tocar num item (`item` vem de itens_visiveis_vitrine)."""
+    if item["esgotado"]:
+        return f"Olá! Vi no catálogo: {item['nome']}. Está esgotado, tem previsão de chegar?"
+    inicio = item["mensagem"] or vitrine.saudacao or f"Olá! Vi no catálogo da {loja.nome}:"
+    return f"{inicio} {item['nome']} – {texto_preco(item['preco'])}"
+
+
+def gerar_token_previa(loja):
+    return signing.dumps({"loja": loja.pk}, salt=SALT_PREVIA)
+
+
+def token_previa_valido(loja, token):
+    try:
+        return signing.loads(token or "", salt=SALT_PREVIA, max_age=MINUTOS_PREVIA * 60) == {"loja": loja.pk}
+    except signing.BadSignature:  # inclui o token vencido (SignatureExpired)
+        return False
 
 
 def travar_loja(loja_id):
@@ -64,14 +96,14 @@ def exigir_vaga_foto(loja):
         })
 
 
-def _sem_acento(texto):
+def sem_acento(texto):
     # Ordena igual no SQLite e no PostgreSQL, sem diferenciar acento nem maiúscula.
     return "".join(c for c in unicodedata.normalize("NFKD", texto) if not unicodedata.combining(c)).casefold()
 
 
 def _ordem(item):
     categoria = item["categoria"]
-    return (not item["destaque"], not categoria, _sem_acento(categoria), _sem_acento(item["nome"]),
+    return (not item["destaque"], not categoria, sem_acento(categoria), sem_acento(item["nome"]),
             item["tipo"], item["id"])
 
 

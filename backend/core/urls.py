@@ -3,7 +3,7 @@ from rest_framework.routers import DefaultRouter
 
 from . import views
 from .tema import DesbloquearTema, RestaurarTema, TemaView
-from .vitrine_views import ProdutoVitrineViewSet, VitrineServicosView, VitrineView
+from .vitrine_views import ProdutoVitrineViewSet, VitrinePreviaView, VitrineServicosView, VitrineView
 
 router = DefaultRouter()
 router.register("clientes", views.ClienteViewSet)
@@ -28,6 +28,7 @@ urlpatterns = [
     path("tema/desbloquear/", DesbloquearTema.as_view()),
     path("tema/restaurar/", RestaurarTema.as_view()),
     path("vitrine/", VitrineView.as_view()),
+    path("vitrine/previa/", VitrinePreviaView.as_view()),
     path("vitrine/servicos/", VitrineServicosView.as_view()),
     path("funcoes/", views.catalogo_funcoes),
     path("dashboard/", views.dashboard),
