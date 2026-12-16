@@ -24,9 +24,20 @@ COR_TOPO, COR_DESTAQUE = "#13201C", "#1F6F54"  # as mesmas do tema padrão do si
 _RE_COR = re.compile(r"#[0-9A-Fa-f]{6}")
 
 
+def _cor_valida(valor, padrao):
+    return valor if _RE_COR.fullmatch(valor or "") else padrao
+
+
 def _cor(loja, campo, padrao):
-    valor = getattr(getattr(loja, "tema", None), campo, "") or ""
-    return valor if _RE_COR.fullmatch(valor) else padrao
+    return _cor_valida(getattr(getattr(loja, "tema", None), campo, ""), padrao)
+
+
+def _escapar_css(texto):
+    """Texto para dentro de url("...") no <style>: o que não for letra, número ou ._~:/- vira escape do CSS.
+
+    Ali dentro o escape de HTML não vale; assim, nem aspas nem "</style>" saem da string.
+    """
+    return re.sub(r"[^A-Za-z0-9._~:/-]", lambda c: f"\\{ord(c[0]):x} ", texto)
 
 
 def _texto_sobre(cor):
@@ -44,7 +55,8 @@ def _responder(request, contexto, status=200, cache="no-cache"):
     nonce = secrets.token_urlsafe(16)
     contexto = {"nonce": nonce, "site_dukon": SITE_DUKON, "cor_topo": COR_TOPO, "cor_destaque": COR_DESTAQUE,
                 **contexto}
-    contexto["sobre_topo"] = _texto_sobre(contexto["cor_topo"])
+    # Sobre a capa (escurecida), o texto é sempre branco.
+    contexto["sobre_topo"] = "#FFFFFF" if contexto.get("capa_css") else _texto_sobre(contexto["cor_topo"])
     contexto["sobre_destaque"] = _texto_sobre(contexto["cor_destaque"])
     resposta = render(request, "core/vitrine.html", contexto, status=status)
     origem = urlsplit(_base(request))
@@ -93,11 +105,14 @@ def pagina_vitrine(request, apelido=""):
     base = _base(request)
     vitrine = getattr(loja, "vitrine", None) or Vitrine(loja=loja)
     numero = whatsapp_da_vitrine(loja, vitrine)
-    logo = url_relativa_media(loja.logo)
+    logo, capa = url_relativa_media(loja.logo), url_relativa_media(vitrine.capa)
     contexto = {
         "titulo": loja.nome, "logo": base + logo if logo else None,
         "iniciais": "".join(p[0] for p in loja.nome.split()[:2]).upper(),
-        "cor_topo": _cor(loja, "cor_menu", COR_TOPO), "cor_destaque": _cor(loja, "cor_destaque", COR_DESTAQUE),
+        # O plano não é conferido aqui: loja que baixou de plano mantém o visual gravado, só não o edita.
+        "cor_topo": _cor_valida(vitrine.cor_topo, _cor(loja, "cor_menu", COR_TOPO)),
+        "cor_destaque": _cor(loja, "cor_destaque", COR_DESTAQUE),
+        "capa_css": _escapar_css(base + capa) if capa else "", "logo_fundo_branco": vitrine.logo_fundo_branco,
     }
 
     tem_plano = planos.loja_tem(loja, "vitrine")
