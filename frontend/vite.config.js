@@ -6,8 +6,9 @@ import { VitePWA } from 'vite-plugin-pwa'
 export default defineConfig(({ command, mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
   const alvoApi = env.API_PROXY || 'http://localhost:8000'  // troque em frontend/.env.development se a API estiver em outro lugar
+  // '^/vitrine/' (com a barra): uma loja de apelido "vitrine-x" continua no SPA
   const proxy = command === 'serve'
-    ? Object.fromEntries(['/api', '/media', '/admin'].map((rota) => [rota, { target: alvoApi, changeOrigin: false }]))
+    ? Object.fromEntries(['/api', '/media', '/admin', '^/vitrine/'].map((rota) => [rota, { target: alvoApi, changeOrigin: false }]))
     : undefined
 
   return {
@@ -27,8 +28,9 @@ export default defineConfig(({ command, mode }) => {
           ],
         },
         // /api e /media nunca caem no index.html (manifest e ícones por loja vêm do backend);
+        // /vitrine/<slug>/ é a página pública feita pelo Django.
         // todo o resto, inclusive /<slug>, usa o index do SPA.
-        workbox: { navigateFallbackDenylist: [/^\/api/, /^\/media/, /^\/admin/] },
+        workbox: { navigateFallbackDenylist: [/^\/api/, /^\/media/, /^\/admin/, /^\/vitrine\//] },
       }),
     ],
     server: { host: true, proxy },
