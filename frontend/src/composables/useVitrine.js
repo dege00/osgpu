@@ -33,6 +33,12 @@ export function useVitrine() {
     carregar: () => Promise.all([lerConfig(), lerProdutos(), lerServicos()]),
     reordenar: () => lerProdutos().catch(() => {}),   // a ordem (destaque, categoria, nome) vem do servidor
     async salvarConfig(body) { v.config = await api('/vitrine/', { method: 'PATCH', body }) },
+    async enviarCapa(arquivo, aoProgredir) {
+      const form = new FormData()
+      form.append('capa', arquivo)
+      v.config = await api('/vitrine/capa/', { method: 'POST', form, aoProgredir })
+    },
+    async removerCapa() { v.config = await api('/vitrine/capa/', { method: 'DELETE' }) },
     async salvarProduto(id, body) {
       return trocar(await api(id ? `${PRODUTOS}${id}/` : PRODUTOS, { method: id ? 'PATCH' : 'POST', body }))
     },

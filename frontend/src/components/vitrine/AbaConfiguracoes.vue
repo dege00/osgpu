@@ -1,6 +1,7 @@
 <script setup>
 import { reactive, ref } from 'vue'
 import { formatarWhatsapp, soDigitos } from '../../utils/vitrine'
+import AparenciaVitrine from './AparenciaVitrine.vue'
 
 const props = defineProps({ v: { type: Object, required: true }, planoMaior: Boolean })
 const f = reactive({ whatsapp: '', saudacao: '', sobre: '' })
@@ -50,6 +51,7 @@ async function salvar() {
       <span class="salvo" role="status">{{ salvo ? 'Salvo' : '' }}</span>
     </div>
   </form>
+  <AparenciaVitrine :v="v" />
 </template>
 
 <style scoped>
