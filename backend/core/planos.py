@@ -33,6 +33,7 @@ RECURSOS = [
     ("usuarios", "Usuários extras"),
     ("ajustes", "Tela de ajustes (plano e senha)"),
     ("administracao", "Dados da loja, logotipo, checklist e usuários"),
+    ("vitrine", "Vitrine (catálogo público)"),
 ]
 
 TODOS = [chave for chave, _ in RECURSOS]
@@ -42,12 +43,16 @@ TODOS = [chave for chave, _ in RECURSOS]
 # Básico: tem a tela Ajustes (plano e senha), mas não a administração da loja (dados, logotipo,
 # checklist, usuários) nem a exportação. A troca da própria senha vale em todos os planos.
 _GRATIS = ["os", "clientes", "servicos", "link_cliente", "whatsapp"]
-_BASICO = _GRATIS + ["pdf", "assinatura", "estoque", "financeiro", "ajustes"]
+_BASICO = _GRATIS + ["pdf", "assinatura", "estoque", "financeiro", "ajustes", "vitrine"]
 
+# Vitrine: itens = produtos visíveis + serviços ativos marcados; fotos = produtos com foto.
 PLANOS = {
-    "gratis": {"rotulo": "Grátis", "recursos": _GRATIS, "limite_os_mes": 10, "limite_usuarios": 1},
-    "basico": {"rotulo": "Básico", "recursos": _BASICO, "limite_os_mes": None, "limite_usuarios": 1},
-    "completo": {"rotulo": "Completo", "recursos": TODOS, "limite_os_mes": None, "limite_usuarios": 3},
+    "gratis": {"rotulo": "Grátis", "recursos": _GRATIS, "limite_os_mes": 10, "limite_usuarios": 1,
+               "limite_itens_vitrine": 0, "limite_fotos_vitrine": 0},
+    "basico": {"rotulo": "Básico", "recursos": _BASICO, "limite_os_mes": None, "limite_usuarios": 1,
+               "limite_itens_vitrine": 30, "limite_fotos_vitrine": 20},
+    "completo": {"rotulo": "Completo", "recursos": TODOS, "limite_os_mes": None, "limite_usuarios": 3,
+                 "limite_itens_vitrine": None, "limite_fotos_vitrine": 80},
 }
 
 PLANO_PADRAO = "gratis"
@@ -61,6 +66,7 @@ RECURSO_DA_FUNCAO = {
     "dados.exportar": "exportar",
     "estoque.editar": "estoque",
     "loja.configurar": "administracao",
+    "vitrine.editar": "vitrine",
 }
 
 MENSAGEM_PLANO = "Recurso disponível em um plano superior."
@@ -117,6 +123,14 @@ def limite_os_mes(loja):
 
 def limite_usuarios(loja):
     return _limite(loja, "limite_usuarios")
+
+
+def limite_itens_vitrine(loja):
+    return _limite(loja, "limite_itens_vitrine")
+
+
+def limite_fotos_vitrine(loja):
+    return _limite(loja, "limite_fotos_vitrine")
 
 
 def _os_existentes_no_mes(loja_id, dia):

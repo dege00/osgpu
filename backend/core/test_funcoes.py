@@ -77,6 +77,10 @@ class UsuarioFuncoesTest(APITestCase):
         self.assertEqual(self.client.get("/api/funcoes/").status_code, 403)
 
 
+# Funções que existiam na migration 0010 (as criadas depois não entram nos usuários antigos).
+TODAS_NA_0010 = [f for f in TODAS if f != "vitrine.editar"]
+
+
 class MigracaoFuncoesTest(TransactionTestCase):
     """Usuários que já existem mantêm o acesso que tinham antes das funções."""
     antes = [("core", "0009_servico_itemos_servico")]
@@ -105,7 +109,7 @@ class MigracaoFuncoesTest(TransactionTestCase):
         apps = executor.loader.project_state(self.depois).apps
         UsuarioD = apps.get_model("core", "Usuario")
         self.assertEqual(UsuarioD.objects.get(username="adm").funcoes, [])
-        self.assertEqual(UsuarioD.objects.get(username="ate").funcoes, TODAS)
+        self.assertEqual(UsuarioD.objects.get(username="ate").funcoes, TODAS_NA_0010)
         tec = UsuarioD.objects.get(username="tec").funcoes
         self.assertNotIn("os.ver_todas", tec)
-        self.assertEqual(set(tec), set(TODAS) - {"os.ver_todas"})
+        self.assertEqual(set(tec), set(TODAS_NA_0010) - {"os.ver_todas"})

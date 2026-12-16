@@ -111,7 +111,8 @@ class DashboardTest(BasePlano):
 
 
 class PermissoesFiltradasTest(BasePlano):
-    DEPENDENTES = {"financeiro.ver", "financeiro.lancar", "dados.exportar", "estoque.editar", "loja.configurar"}
+    DEPENDENTES = {"financeiro.ver", "financeiro.lancar", "dados.exportar", "estoque.editar", "loja.configurar",
+                   "vitrine.editar"}
 
     def permissoes(self, plano):
         self.entrar(plano)

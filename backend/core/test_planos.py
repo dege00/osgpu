@@ -28,7 +28,7 @@ class CatalogoTest(SimpleTestCase):
         self.assertEqual(set(planos.PLANOS["gratis"]["recursos"]),
                          {"os", "clientes", "servicos", "link_cliente", "whatsapp"})
         self.assertEqual(set(planos.PLANOS["basico"]["recursos"]) - set(planos.PLANOS["gratis"]["recursos"]),
-                         {"pdf", "assinatura", "estoque", "financeiro", "ajustes"})
+                         {"pdf", "assinatura", "estoque", "financeiro", "ajustes", "vitrine"})
 
     def test_limites_decididos(self):
         self.assertEqual({p: (v["limite_os_mes"], v["limite_usuarios"]) for p, v in planos.PLANOS.items()},
