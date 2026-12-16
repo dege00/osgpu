@@ -175,6 +175,20 @@ def registrar_os_criada(loja_id):
     UsoMensalOS.objects.filter(pk=uso.pk).update(criadas=F("criadas") + 1)
 
 
+def _uso(usados, limite):
+    return {"usados": usados, "limite": limite, "restantes": None if limite is None else max(limite - usados, 0)}
+
+
+def uso_vitrine(loja):
+    """Itens (produtos visíveis + serviços ativos marcados) e fotos (produtos com foto, mesmo ocultos)."""
+    from .models import ProdutoVitrine, Servico
+
+    produtos = ProdutoVitrine.objects.filter(loja=loja)
+    itens = produtos.filter(mostrar=True).count() + Servico.objects.filter(loja=loja, ativo=True, na_vitrine=True).count()
+    fotos = produtos.exclude(foto="").exclude(foto__isnull=True).count()
+    return {"itens": _uso(itens, limite_itens_vitrine(loja)), "fotos": _uso(fotos, limite_fotos_vitrine(loja))}
+
+
 def validar_plano(valor):
     """Devolve a chave do plano ou levanta ValueError com mensagem clara (usado pelos comandos)."""
     if valor not in PLANOS:
@@ -192,6 +206,14 @@ def _texto_limite(loja, campo, unidade):
     return "sem limite (do plano)" if do_plano is None else f"{do_plano} {unidade} (do plano)"
 
 
+def _texto_vitrine(loja):
+    if not loja_tem(loja, "vitrine"):
+        return "não incluída no plano"
+    uso = uso_vitrine(loja)
+    return ", ".join(f"{u['usados']} {'(sem limite)' if u['limite'] is None else 'de ' + str(u['limite'])} {nome}"
+                     for nome, u in uso.items())
+
+
 def resumo_da_loja(loja):
     """Texto curto para os comandos: identificação, plano e limites. Sem senhas nem dados pessoais."""
     return "\n".join([
@@ -200,6 +222,7 @@ def resumo_da_loja(loja):
         f"  Plano: {rotulo_do_plano(loja)} ({loja.plano})",
         f"  OS por mês: {_texto_limite(loja, 'limite_os_mes', 'OS')}",
         f"  Usuários: {_texto_limite(loja, 'limite_usuarios', 'usuário(s)')}",
+        f"  Vitrine: {_texto_vitrine(loja)}",
     ])
 
 

@@ -28,6 +28,9 @@ CSRF_TRUSTED_ORIGINS = [o.strip() for o in os.getenv("CSRF_TRUSTED_ORIGINS", "")
 # URL pública do frontend (usada no link de acompanhamento enviado por WhatsApp)
 FRONTEND_URL = os.getenv("FRONTEND_URL", "").rstrip("/")
 
+# Endereço público das vitrines: o link da loja é VITRINE_URL_BASE/<apelido> (core/vitrine.py)
+VITRINE_URL_BASE = os.getenv("VITRINE_URL_BASE", "https://dukon.tech").rstrip("/")
+
 # Segurança em produção (proxy HTTPS na frente do Gunicorn/Nginx)
 USE_X_FORWARDED_HOST = not DEBUG
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")

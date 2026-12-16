@@ -79,6 +79,40 @@ def reduzir_imagem(arquivo, max_largura=1600, qualidade=85):
     return ContentFile(buf.getvalue(), name=f"imagem{EXTENSOES.get(formato, '.jpg')}")
 
 
+MAX_FOTO_VITRINE_BYTES = 8 * 1024 * 1024
+MAX_FOTO_VITRINE_PIXELS = 40_000_000
+LADO_FOTO_VITRINE = 800
+
+
+def processar_foto_vitrine(arquivo):
+    """Confere o conteúdo e devolve um WebP de até 800 px, na rotação certa e sem metadados (GPS)."""
+    if not arquivo:
+        raise ValidationError({"foto": "Envie uma foto."})
+    if arquivo.size > MAX_FOTO_VITRINE_BYTES:
+        raise ValidationError({"foto": "A foto deve ter no máximo 8 MB."})
+    try:
+        arquivo.seek(0)
+        # `formats` limita os decodificadores: o que vale é o conteúdo, não a extensão.
+        with Image.open(arquivo, formats=["JPEG", "PNG", "WEBP"]) as aberta:
+            original = aberta
+            if original.width * original.height > MAX_FOTO_VITRINE_PIXELS:
+                raise ValidationError({"foto": "A foto deve ter no máximo 40 megapixels."})
+            if original.mode == "P":  # paleta só reduz com serrilhado
+                original = original.convert("RGBA" if "transparency" in original.info else "RGB")
+            # Reduz antes de girar: o limite é quadrado (dá o mesmo resultado) e gasta menos memória.
+            original.thumbnail((LADO_FOTO_VITRINE, LADO_FOTO_VITRINE), Image.LANCZOS)
+            img = ImageOps.exif_transpose(original)
+            transparente = "A" in img.getbands() or "transparency" in img.info
+            img = img.convert("RGBA" if transparente else "RGB")
+    except (*ERROS_IMAGEM, SyntaxError):  # o leitor de PNG usa SyntaxError para arquivo corrompido
+        raise ValidationError({"foto": "Formato HEIC não suportado: envie em JPG ou PNG." if parece_heic(arquivo)
+                               else "Envie uma foto válida (JPG, PNG ou WebP)."}) from None
+    img.info = {}  # sem EXIF, XMP nem perfil de cor
+    buf = BytesIO()
+    img.save(buf, format="WEBP", quality=80)
+    return ContentFile(buf.getvalue(), name="foto.webp")
+
+
 def processar_assinatura(data_url):
     """Valida a assinatura em data URL e devolve PNG normalizado."""
     if not data_url or "base64," not in data_url:
