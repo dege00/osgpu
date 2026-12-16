@@ -32,6 +32,7 @@ GRUPOS = [
     ("Loja", [
         ("loja.configurar", "Alterar dados da loja, logotipo e checklist de entrada"),
         ("dados.exportar", "Exportar clientes e peças (Excel)"),
+        ("vitrine.editar", "Ver e editar a vitrine (catálogo público)"),
     ]),
 ]
 

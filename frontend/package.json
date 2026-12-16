@@ -11,6 +11,7 @@
   "dependencies": {
     "@tailwindcss/vite": "^4.3.5",
     "lucide-vue-next": "^1.0.0",
+    "qrcode": "1.5.4",
     "tailwindcss": "^4.3.5",
     "vue": "^3.4.0",
     "vue-router": "^4.3.0"

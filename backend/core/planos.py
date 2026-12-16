@@ -33,6 +33,7 @@ RECURSOS = [
     ("usuarios", "Usuários extras"),
     ("ajustes", "Tela de ajustes (plano e senha)"),
     ("administracao", "Dados da loja, logotipo, checklist e usuários"),
+    ("vitrine", "Vitrine (catálogo público)"),
 ]
 
 TODOS = [chave for chave, _ in RECURSOS]
@@ -42,12 +43,16 @@ TODOS = [chave for chave, _ in RECURSOS]
 # Básico: tem a tela Ajustes (plano e senha), mas não a administração da loja (dados, logotipo,
 # checklist, usuários) nem a exportação. A troca da própria senha vale em todos os planos.
 _GRATIS = ["os", "clientes", "servicos", "link_cliente", "whatsapp"]
-_BASICO = _GRATIS + ["pdf", "assinatura", "estoque", "financeiro", "ajustes"]
+_BASICO = _GRATIS + ["pdf", "assinatura", "estoque", "financeiro", "ajustes", "vitrine"]
 
+# Vitrine: itens = produtos visíveis + serviços ativos marcados; fotos = produtos com foto.
 PLANOS = {
-    "gratis": {"rotulo": "Grátis", "recursos": _GRATIS, "limite_os_mes": 10, "limite_usuarios": 1},
-    "basico": {"rotulo": "Básico", "recursos": _BASICO, "limite_os_mes": None, "limite_usuarios": 1},
-    "completo": {"rotulo": "Completo", "recursos": TODOS, "limite_os_mes": None, "limite_usuarios": 3},
+    "gratis": {"rotulo": "Grátis", "recursos": _GRATIS, "limite_os_mes": 10, "limite_usuarios": 1,
+               "limite_itens_vitrine": 0, "limite_fotos_vitrine": 0},
+    "basico": {"rotulo": "Básico", "recursos": _BASICO, "limite_os_mes": None, "limite_usuarios": 1,
+               "limite_itens_vitrine": 30, "limite_fotos_vitrine": 20},
+    "completo": {"rotulo": "Completo", "recursos": TODOS, "limite_os_mes": None, "limite_usuarios": 3,
+                 "limite_itens_vitrine": None, "limite_fotos_vitrine": 80},
 }
 
 PLANO_PADRAO = "gratis"
@@ -61,6 +66,7 @@ RECURSO_DA_FUNCAO = {
     "dados.exportar": "exportar",
     "estoque.editar": "estoque",
     "loja.configurar": "administracao",
+    "vitrine.editar": "vitrine",
 }
 
 MENSAGEM_PLANO = "Recurso disponível em um plano superior."
@@ -119,6 +125,14 @@ def limite_usuarios(loja):
     return _limite(loja, "limite_usuarios")
 
 
+def limite_itens_vitrine(loja):
+    return _limite(loja, "limite_itens_vitrine")
+
+
+def limite_fotos_vitrine(loja):
+    return _limite(loja, "limite_fotos_vitrine")
+
+
 def _os_existentes_no_mes(loja_id, dia):
     """OS que existem hoje no banco, criadas no mês de `dia` (fuso da loja = TIME_ZONE)."""
     from .models import OrdemServico
@@ -161,6 +175,20 @@ def registrar_os_criada(loja_id):
     UsoMensalOS.objects.filter(pk=uso.pk).update(criadas=F("criadas") + 1)
 
 
+def _uso(usados, limite):
+    return {"usados": usados, "limite": limite, "restantes": None if limite is None else max(limite - usados, 0)}
+
+
+def uso_vitrine(loja):
+    """Itens (produtos visíveis + serviços ativos marcados) e fotos (produtos com foto, mesmo ocultos)."""
+    from .models import ProdutoVitrine, Servico
+
+    produtos = ProdutoVitrine.objects.filter(loja=loja)
+    itens = produtos.filter(mostrar=True).count() + Servico.objects.filter(loja=loja, ativo=True, na_vitrine=True).count()
+    fotos = produtos.exclude(foto="").exclude(foto__isnull=True).count()
+    return {"itens": _uso(itens, limite_itens_vitrine(loja)), "fotos": _uso(fotos, limite_fotos_vitrine(loja))}
+
+
 def validar_plano(valor):
     """Devolve a chave do plano ou levanta ValueError com mensagem clara (usado pelos comandos)."""
     if valor not in PLANOS:
@@ -178,6 +206,14 @@ def _texto_limite(loja, campo, unidade):
     return "sem limite (do plano)" if do_plano is None else f"{do_plano} {unidade} (do plano)"
 
 
+def _texto_vitrine(loja):
+    if not loja_tem(loja, "vitrine"):
+        return "não incluída no plano"
+    uso = uso_vitrine(loja)
+    return ", ".join(f"{u['usados']} {'(sem limite)' if u['limite'] is None else 'de ' + str(u['limite'])} {nome}"
+                     for nome, u in uso.items())
+
+
 def resumo_da_loja(loja):
     """Texto curto para os comandos: identificação, plano e limites. Sem senhas nem dados pessoais."""
     return "\n".join([
@@ -186,6 +222,7 @@ def resumo_da_loja(loja):
         f"  Plano: {rotulo_do_plano(loja)} ({loja.plano})",
         f"  OS por mês: {_texto_limite(loja, 'limite_os_mes', 'OS')}",
         f"  Usuários: {_texto_limite(loja, 'limite_usuarios', 'usuário(s)')}",
+        f"  Vitrine: {_texto_vitrine(loja)}",
     ])
 
 

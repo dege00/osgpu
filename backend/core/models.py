@@ -9,7 +9,10 @@ from django.core.validators import MinValueValidator
 from django.db import models, transaction
 from django.db.models import Max
 from django.db.models.functions import Lower
+from django.db.models.signals import post_delete
+from django.dispatch import receiver
 from django.utils import timezone
+from django.utils.crypto import salted_hmac
 from rest_framework.exceptions import ValidationError
 
 from . import planos
@@ -54,6 +57,15 @@ def caminho_login_imagem(instance, filename):
 def caminho_login_video(instance, filename):
     extensao = os.path.splitext(filename or "")[1].lower()
     return f"tema_loja/video/{uuid.uuid4().hex}{extensao if extensao in {'.mp4', '.webm', '.ogv'} else '.mp4'}"
+
+
+def caminho_foto_vitrine(instance, filename):
+    """Sempre WebP (processar_foto_vitrine), com nome novo a cada envio.
+
+    A pasta é um código fixo da loja, e não o id dela: o endereço aparece na página pública.
+    """
+    pasta = salted_hmac("core.vitrine.pasta", str(instance.loja_id)).hexdigest()[:16]
+    return f"vitrine/{pasta}/{uuid.uuid4().hex}.webp"
 
 
 class Loja(models.Model):
@@ -180,12 +192,61 @@ class Servico(PorLoja):
     nome = models.CharField(max_length=120)
     preco = models.DecimalField(max_digits=10, decimal_places=2, default=0, validators=[MinValueValidator(0)])
     ativo = models.BooleanField(default=True)
+    na_vitrine = models.BooleanField("Aparece na vitrine", default=False)
 
     class Meta:
         ordering = ["nome"]
 
     def __str__(self):
         return self.nome
+
+
+class Vitrine(models.Model):
+    """Catálogo público da loja. Criada no primeiro PATCH; sem ela valem os padrões abaixo."""
+    loja = models.OneToOneField(Loja, on_delete=models.CASCADE, related_name="vitrine")
+    publicada = models.BooleanField(default=False)
+    whatsapp = models.CharField(max_length=20, blank=True, default="")  # vazio = telefone da loja
+    saudacao = models.CharField(max_length=150, blank=True, default="")
+    sobre = models.CharField("Sobre (endereço, horário)", max_length=300, blank=True, default="")
+
+    def __str__(self):
+        return f"Vitrine de {self.loja}"
+
+
+class ProdutoVitrine(PorLoja):
+    """Produto anunciado na vitrine. Não tem ligação com o estoque (Peca)."""
+    nome = models.CharField(max_length=80)
+    descricao = models.CharField(max_length=300, blank=True, default="")
+    # Vazio = "Consulte".
+    preco = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True,
+                                validators=[MinValueValidator(0)])
+    categoria = models.CharField(max_length=40, blank=True, default="")
+    foto = models.ImageField(upload_to=caminho_foto_vitrine, blank=True, null=True)
+    mensagem = models.CharField("Mensagem do WhatsApp", max_length=300, blank=True, default="")
+    mostrar = models.BooleanField(default=True)
+    esgotado = models.BooleanField(default=False)
+    destaque = models.BooleanField(default=False)
+    criado_em = models.DateTimeField(auto_now_add=True)
+    atualizado_em = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-destaque", "categoria", "nome", "id"]
+
+    def __str__(self):
+        return self.nome
+
+
+def apagar_arquivo_apos_commit(arquivo):
+    """Apaga o arquivo só se a transação for gravada (um erro não deixa o banco sem a foto)."""
+    if arquivo:
+        storage, nome = arquivo.storage, arquivo.name
+        transaction.on_commit(lambda: storage.delete(nome), robust=True)
+
+
+@receiver(post_delete, sender=ProdutoVitrine)
+def apagar_foto_do_produto(sender, instance, **kwargs):
+    # Sinal, e não delete(): vale também na exclusão em lote e em cascata (excluir a loja).
+    apagar_arquivo_apos_commit(instance.foto)
 
 
 class OrdemServico(PorLoja):

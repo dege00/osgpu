@@ -1,7 +1,7 @@
 import { createApp, watch } from 'vue'
 import { createRouter, createWebHistory } from 'vue-router'
 import App from './App.vue'
-import { atualizarUsuario, auth, aviso, MSG_PLANO, pode, temRecurso } from './api'
+import { atualizarUsuario, auth, aviso, MSG_PLANO, pode, podeAbrirVitrine, temRecurso } from './api'
 import './tailwind.css'
 import './style.css'
 import { iniciarModoVisual } from './composables/useModoVisual'
@@ -19,6 +19,7 @@ const routes = [
   { path: '/clientes', component: () => import('./views/Clientes.vue') },
   { path: '/estoque', component: () => import('./views/Estoque.vue'), meta: { recurso: 'estoque' } },
   { path: '/servicos', component: () => import('./views/Servicos.vue') },
+  { path: '/minha-loja', component: () => import('./views/MinhaLoja.vue'), meta: { acesso: podeAbrirVitrine } },
   { path: '/financeiro', component: () => import('./views/Financeiro.vue'), meta: { funcao: 'financeiro.ver', recurso: 'financeiro' } },
   { path: '/usuarios', component: () => import('./views/Usuarios.vue'), meta: { admin: true, recurso: 'administracao' } },
   { path: '/configuracoes', component: () => import('./views/Configuracoes.vue'), meta: { recurso: 'ajustes' } },
@@ -35,6 +36,7 @@ router.beforeEach((to) => {
     Object.assign(aviso, { texto: MSG_PLANO, rota: '/' })
     return '/'
   }
+  if (to.meta.acesso && !to.meta.acesso()) return '/'
   if (to.meta.funcao && !pode(to.meta.funcao)) return '/'
 })
 // O aviso de plano vale só para a tela para onde a pessoa foi mandada; some na navegação seguinte.
