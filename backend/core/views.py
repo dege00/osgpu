@@ -33,6 +33,7 @@ from .serializers import (ClienteSerializer, FotoSerializer, ItemChecklistSerial
                           LancamentoSerializer, LojaSerializer, OSListaSerializer, OSSerializer, PecaSerializer,
                           ServicoSerializer, UsuarioSerializer)
 from .sessoes import invalidar_tokens
+from .vitrine import tem_vaga_item, travar_loja
 from . import planos, pwa, tentativas
 
 FORMAS_PAGAMENTO = {"dinheiro", "pix", "debito", "credito", "outro"}
@@ -158,6 +159,18 @@ class ServicoViewSet(LojaViewSet):
     search_fields = ["nome"]
     funcoes = exigir("servicos.editar")
     filterset_fields = ["ativo"]
+
+    def perform_update(self, serializer):
+        with transaction.atomic():
+            # Relido com a loja travada, para não regravar um na_vitrine antigo (POST /vitrine/servicos/).
+            loja = travar_loja(self.request.user.loja_id)
+            atual = get_object_or_404(Servico, pk=serializer.instance.pk, loja=loja)
+            serializer.instance = atual
+            reativando = serializer.validated_data.get("ativo", atual.ativo) and not atual.ativo
+            if reativando and atual.na_vitrine and not tem_vaga_item(loja):
+                serializer.save(na_vitrine=False)  # volta a valer na OS, mas não fura o limite da vitrine
+            else:
+                serializer.save()
 
 
 class ChecklistItemViewSet(LojaViewSet):

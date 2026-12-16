@@ -10,7 +10,8 @@ from .funcoes import validar_funcoes
 from .imagens import MAX_IMAGEM_BYTES, erro_imagem, reduzir_imagem, validar_imagem
 from .permissoes import ordens_visiveis
 from .pwa import gerar_icones_pwa
-from .models import Cliente, FotoOS, HistoricoStatus, ItemChecklist, ItemOS, Lancamento, Loja, OrdemServico, Peca, Servico, Usuario
+from .models import (Cliente, FotoOS, HistoricoStatus, ItemChecklist, ItemOS, Lancamento, Loja, OrdemServico, Peca,
+                     ProdutoVitrine, Servico, Usuario, Vitrine)
 
 
 class ImagemLimitada(RelativeImageField):
@@ -224,6 +225,28 @@ class ServicoSerializer(serializers.ModelSerializer):
             if iguais.exists():
                 raise serializers.ValidationError("Já existe um serviço com esse nome nesta loja.")
         return nome
+
+
+class VitrineSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Vitrine
+        fields = ["publicada", "whatsapp", "saudacao", "sobre"]
+
+
+class ProdutoVitrineSerializer(serializers.ModelSerializer):
+    foto = RelativeImageField(read_only=True)  # a foto tem rota própria (valida e converte)
+
+    class Meta:
+        model = ProdutoVitrine
+        fields = ["id", "nome", "descricao", "preco", "categoria", "foto", "mensagem", "mostrar", "esgotado",
+                  "destaque", "criado_em", "atualizado_em"]
+
+
+class ServicoVitrineSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Servico
+        fields = ["id", "nome", "preco", "na_vitrine"]
+        read_only_fields = fields
 
 
 class ItemOSSerializer(OcultaCustos, serializers.ModelSerializer):
