@@ -16,6 +16,7 @@ from .models import Cliente, Loja, Peca, ProdutoVitrine, Servico, TemaLoja, Usua
 from .test_planos_travas import SENHA
 from .test_vitrine import BaseVitrine
 from .vitrine import gerar_token_previa
+from .vitrine_pagina import _escapar_css
 
 APELIDOS_JS = Path(settings.BASE_DIR).parent / "frontend" / "src" / "utils" / "apelidos.js"
 
@@ -267,6 +268,129 @@ class ConteudoTest(BasePagina):
         self.assertIn("--topo:#FFFFFF;--sobre-topo:#111111;--destaque:#20A060", html)
         TemaLoja.objects.filter(pk=tema.pk).update(cor_destaque="}b{x:y", cor_menu="")
         self.assertIn("--topo:#13201C;--sobre-topo:#FFFFFF;--destaque:#1F6F54", self.abrir().html)
+
+
+class AparenciaPaginaTest(BasePagina):
+    CAPA = "vitrine/0123456789abcdef/a.webp"
+    FUNDO = ('.topo{background-image:linear-gradient(rgba(0,0,0,.55),rgba(0,0,0,.65)),'
+             'url("http://testserver/media/vitrine/0123456789abcdef/a.webp");')
+
+    def setUp(self):
+        super().setUp()
+        self.loja = self.lojas["completo"]
+
+    def abrir(self, apelido="loja-completo", **kw):
+        return super().abrir(apelido, **kw)
+
+    def topo(self, html):
+        """(regras do topo no CSS, HTML do topo)"""
+        return (re.search(r"^\.topo\{.*?(?=^h1\{)", html, re.S | re.M)[0], re.search(r"<header.*?</header>", html, re.S)[0])
+
+    def test_sem_capa_e_sem_cor_o_topo_e_o_de_antes(self):
+        css, html = self.topo(self.abrir().html)
+        # Copiado da versão anterior à personalização.
+        self.assertEqual(css, """.topo{background:var(--topo);color:var(--sobre-topo);padding:1.75rem 1rem 1.5rem;text-align:center}
+.logo{display:block;width:88px;height:88px;margin:0 auto .75rem;border-radius:50%;object-fit:contain;background:#fff;
+border:3px solid #fff}
+.iniciais{display:flex;align-items:center;justify-content:center;background:var(--destaque);color:var(--sobre-destaque);
+font-size:1.9rem;font-weight:700}
+""")
+        self.assertIn("""<header class="topo">
+  <div class="logo iniciais" aria-hidden="true">LC</div>
+  <h1>Loja completo</h1>""", html)
+        pagina = self.abrir().html
+        self.assertIn("--topo:#13201C;--sobre-topo:#FFFFFF;--destaque:#1F6F54", pagina)
+        self.assertIn('<meta name="theme-color" content="#13201C">', pagina)
+
+    def test_cor_do_topo_vence_a_do_tema(self):
+        TemaLoja.objects.create(loja=self.loja, cor_menu="#101010", cor_destaque="#20A060")
+        self.configurar(cor_topo="#FFEE00")
+        html = self.abrir().html
+        self.assertIn("--topo:#FFEE00;--sobre-topo:#111111;--destaque:#20A060", html)
+        self.assertIn('<meta name="theme-color" content="#FFEE00">', html)
+        self.configurar(cor_topo="")
+        self.assertIn("--topo:#101010;--sobre-topo:#FFFFFF", self.abrir().html)
+
+    def test_cor_invalida_nunca_aparece_no_html(self):
+        self.entrar("completo")
+        for cor in ("javascript:alert(1)", "url(x)", "#GGG", "cor solta"):
+            with self.subTest(cor=cor):
+                self.assertEqual(self.config(cor_topo=cor).status_code, 400)
+                self.assertNotIn(cor, self.abrir().html)
+        for cor in ("url(x)", "#GGG", "}b{x:y", "red"):  # gravada direto no banco, sem passar pela API
+            with self.subTest(banco=cor):
+                self.configurar(cor_topo=cor)
+                html = self.abrir().html
+                self.assertIn("--topo:#13201C;", html)
+                self.assertNotIn(cor, html)
+
+    def test_capa_no_style_com_camada_escura_e_csp(self):
+        self.configurar(capa=self.CAPA, cor_topo="#FFFFFF")
+        r = self.abrir()
+        estilo = re.search(r'<style nonce="([^"]+)">(.*?)</style>', r.html, re.S)
+        self.assertIn(self.FUNDO, estilo[2])
+        self.assertIn("background-size:cover;background-position:center", estilo[2])
+        self.assertIn("--topo:#FFFFFF;--sobre-topo:#FFFFFF", estilo[2])  # sobre a camada escura, texto branco
+        self.assertEqual(r.html.count("a.webp"), 1)
+        self.assertNotRegex(r.html, r'\sstyle="')
+        csp = r["Content-Security-Policy"]
+        self.assertIn(f"style-src 'nonce-{estilo[1]}'; img-src 'self' http://testserver;", csp)
+        self.assertNotIn("unsafe", csp)
+
+    def test_url_da_capa_escapada_para_css(self):
+        self.assertEqual(_escapar_css("http://a.test:8000/media/x-1_2~.webp"), "http://a.test:8000/media/x-1_2~.webp")
+        self.assertEqual(_escapar_css('a")}<\\\n&'), r"a\22 \29 \7d \3c \5c \a \26 ")
+        self.configurar(capa='vitrine/x")}</style><script>.webp')
+        html = self.abrir().html
+        self.assertEqual((html.count("</style>"), html.count("<script>")), (1, 0))
+
+    def test_logo_sem_circulo_e_fundo_branco_opcional(self):
+        Loja.objects.filter(pk=self.loja.pk).update(logo="logos/a.png")
+        for ligado in (False, True, False):
+            with self.subTest(ligado=ligado):
+                self.configurar(logo_fundo_branco=ligado)
+                css, html = self.topo(self.abrir().html)
+                self.assertIn('<img class="logo" src="http://testserver/media/logos/a.png"', html)
+                self.assertIn("height:110px", css)
+                self.assertIn("object-fit:contain", css)
+                self.assertNotIn("border-radius:50%", css)
+                self.assertEqual(".logo{padding:10px;border-radius:16px;background:#fff}" in css, ligado)
+                self.assertEqual("#fff" in css, ligado)
+
+    def test_mesmo_topo_nos_tres_estados(self):
+        self.configurar(capa=self.CAPA, cor_topo="#AA0011", logo_fundo_branco=True)
+        Loja.objects.filter(pk=self.loja.pk).update(logo="logos/a.png")
+        catalogo = self.abrir().html
+        self.configurar(publicada=False)
+        indisponivel, previa = self.abrir().html, self.abrir(data={"previa": gerar_token_previa(self.loja)}).html
+        self.assertIn("Catálogo indisponível", indisponivel)
+        self.assertIn("Prévia: só você", previa)
+        for html in (indisponivel, previa):
+            self.assertIn(self.FUNDO, html)
+            self.assertIn('<meta name="theme-color" content="#AA0011">', html)
+            self.assertEqual(self.topo(html)[0], self.topo(catalogo)[0])
+
+    def test_basico_barrado_continua_com_o_topo_padrao(self):
+        antes = self.topo(self.abrir("loja-basico").html)
+        self.entrar("basico")
+        for r in (self.config(cor_topo="#AA0011"), self.config(logo_fundo_branco=True), self.enviar_capa()):
+            self.assert_plano(r)
+        html = self.abrir("loja-basico").html
+        self.assertEqual(self.topo(html), antes)
+        self.assertNotIn("#AA0011", html)
+
+    def test_cair_para_o_basico_mantem_o_visual(self):
+        self.configurar(capa=self.CAPA, cor_topo="#AA0011")
+        antes = self.topo(self.abrir().html)
+        Loja.objects.filter(pk=self.loja.pk).update(plano="basico")
+        html = self.abrir().html
+        self.assertEqual(self.topo(html), antes)
+        self.assertIn("--topo:#AA0011;", html)
+
+    def test_capa_enviada_aparece_na_pagina(self):
+        self.entrar("completo")
+        capa = self.enviar_capa().data["capa"]
+        self.assertIn(f'url("http://testserver{capa}")', self.abrir().html)
 
 
 class ApelidoReservadoTest(SimpleTestCase):

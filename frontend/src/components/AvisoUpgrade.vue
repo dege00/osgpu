@@ -22,7 +22,7 @@ const destino = computed(() => {
 <template>
   <div>
     <h2>{{ titulo }}</h2>
-    <ul>
+    <ul v-if="vantagens.length">
       <li v-for="v in vantagens" :key="v"><Check :size="20" aria-hidden="true" />{{ v }}</li>
     </ul>
     <p class="mudo">{{ disponivel }}</p>

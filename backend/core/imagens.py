@@ -82,35 +82,61 @@ def reduzir_imagem(arquivo, max_largura=1600, qualidade=85):
 MAX_FOTO_VITRINE_BYTES = 8 * 1024 * 1024
 MAX_FOTO_VITRINE_PIXELS = 40_000_000
 LADO_FOTO_VITRINE = 800
+TAMANHO_CAPA = (1600, 600)
 
 
-def processar_foto_vitrine(arquivo):
-    """Confere o conteúdo e devolve um WebP de até 800 px, na rotação certa e sem metadados (GPS)."""
+def _webp_da_vitrine(arquivo, campo, nome, reduzir):
+    """Confere o conteúdo e devolve um WebP sem metadados (GPS). `reduzir` devolve a imagem no tamanho e na rotação certos."""
     if not arquivo:
-        raise ValidationError({"foto": "Envie uma foto."})
+        raise ValidationError({campo: f"Envie uma {nome}."})
     if arquivo.size > MAX_FOTO_VITRINE_BYTES:
-        raise ValidationError({"foto": "A foto deve ter no máximo 8 MB."})
+        raise ValidationError({campo: f"A {nome} deve ter no máximo 8 MB."})
     try:
         arquivo.seek(0)
         # `formats` limita os decodificadores: o que vale é o conteúdo, não a extensão.
         with Image.open(arquivo, formats=["JPEG", "PNG", "WEBP"]) as aberta:
             original = aberta
             if original.width * original.height > MAX_FOTO_VITRINE_PIXELS:
-                raise ValidationError({"foto": "A foto deve ter no máximo 40 megapixels."})
+                raise ValidationError({campo: f"A {nome} deve ter no máximo 40 megapixels."})
             if original.mode == "P":  # paleta só reduz com serrilhado
                 original = original.convert("RGBA" if "transparency" in original.info else "RGB")
-            # Reduz antes de girar: o limite é quadrado (dá o mesmo resultado) e gasta menos memória.
-            original.thumbnail((LADO_FOTO_VITRINE, LADO_FOTO_VITRINE), Image.LANCZOS)
-            img = ImageOps.exif_transpose(original)
+            img = reduzir(original)
             transparente = "A" in img.getbands() or "transparency" in img.info
             img = img.convert("RGBA" if transparente else "RGB")
     except (*ERROS_IMAGEM, SyntaxError):  # o leitor de PNG usa SyntaxError para arquivo corrompido
-        raise ValidationError({"foto": "Formato HEIC não suportado: envie em JPG ou PNG." if parece_heic(arquivo)
-                               else "Envie uma foto válida (JPG, PNG ou WebP)."}) from None
+        raise ValidationError({campo: "Formato HEIC não suportado: envie em JPG ou PNG." if parece_heic(arquivo)
+                               else f"Envie uma {nome} válida (JPG, PNG ou WebP)."}) from None
     img.info = {}  # sem EXIF, XMP nem perfil de cor
     buf = BytesIO()
     img.save(buf, format="WEBP", quality=80)
-    return ContentFile(buf.getvalue(), name="foto.webp")
+    return ContentFile(buf.getvalue(), name=f"{campo}.webp")
+
+
+def _reduzir_foto(original):
+    # Reduz antes de girar: o limite é quadrado (dá o mesmo resultado) e gasta menos memória.
+    original.thumbnail((LADO_FOTO_VITRINE, LADO_FOTO_VITRINE), Image.LANCZOS)
+    return ImageOps.exif_transpose(original)
+
+
+def _recortar_capa(original):
+    """Corta no centro, na proporção de TAMANHO_CAPA, sem ampliar imagem pequena."""
+    deitada = original.getexif().get(0x0112) in (5, 6, 7, 8)  # a câmera girou 90 graus: largura e altura trocadas
+    largura, altura = TAMANHO_CAPA[::-1] if deitada else TAMANHO_CAPA
+    escala = min(1, original.width / largura, original.height / altura)
+    tamanho = max(1, round(largura * escala)), max(1, round(altura * escala))
+    original.draft(None, tamanho)  # JPEG enorme já é aberto menor
+    # Corta e reduz antes de girar (gasta menos memória); o corte é central, então dá o mesmo resultado.
+    return ImageOps.exif_transpose(ImageOps.fit(original, tamanho, Image.LANCZOS))
+
+
+def processar_foto_vitrine(arquivo):
+    """Foto de produto: até 800 px."""
+    return _webp_da_vitrine(arquivo, "foto", "foto", _reduzir_foto)
+
+
+def processar_capa_vitrine(arquivo):
+    """Banner do topo da vitrine: até 1600x600."""
+    return _webp_da_vitrine(arquivo, "capa", "imagem", _recortar_capa)
 
 
 def processar_assinatura(data_url):
