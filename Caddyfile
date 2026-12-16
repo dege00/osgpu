@@ -7,9 +7,38 @@ osgpu.dukon.tech {
 
 # Site da DUKON (outro projeto, pasta ~/site-dukon na VPS).
 # O container "dukon-site-web" fica na rede externa "dukon_proxy".
+#
+# As lojas têm catálogo público (vitrine) em dukon.tech/<apelido>, servido pelo OSGPU.
+# A ordem abaixo importa: primeiro o que é do site, depois a vitrine, depois o resto.
+# Não use "not path_regexp" aqui: ele passa no validate e não filtra nada.
+#
+# IMPORTANTE: toda página nova de UM segmento no site da DUKON (ex.: /parceiros) precisa
+# entrar na lista @site, senão o Caddy vai procurar uma vitrine com esse nome. Acrescente
+# o mesmo nome aos apelidos reservados em backend/core/apelidos.py e
+# frontend/src/utils/apelidos.js (as duas listas têm de ficar iguais).
 dukon.tech {
 	encode gzip
-	reverse_proxy dukon-site-web:80
+
+	# 1) O que é do site tem prioridade.
+	@site path / /sistemas* /contato* /login* /entrar* /sair* /conta* /minha-conta* /cadastro* /planos* /precos* /termos* /privacidade* /politica* /suporte* /ajuda* /sobre* /blog* /noticias* /favicon.ico /robots.txt /sitemap.xml /50x.html /404.html /css/* /img/* /js/* /fonts/* /static/* /media/* /assets/* /uploads/* /api/* /admin/*
+	handle @site {
+		reverse_proxy dukon-site-web:80
+	}
+
+	# 2) Um único segmento no formato de apelido de loja vai para a vitrine do sistema.
+	#    O header_up evita precisar acrescentar dukon.tech em ALLOWED_HOSTS.
+	@vitrine path_regexp apelido ^/([a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?)/?$
+	handle @vitrine {
+		rewrite * /vitrine/{re.apelido.1}/
+		reverse_proxy web:80 {
+			header_up Host osgpu.dukon.tech
+		}
+	}
+
+	# 3) Qualquer outra coisa continua no site.
+	handle {
+		reverse_proxy dukon-site-web:80
+	}
 }
 
 www.dukon.tech {
