@@ -228,9 +228,11 @@ class ServicoSerializer(serializers.ModelSerializer):
 
 
 class VitrineSerializer(serializers.ModelSerializer):
+    capa = RelativeImageField(read_only=True)  # a capa tem rota própria (valida e converte)
+
     class Meta:
         model = Vitrine
-        fields = ["publicada", "whatsapp", "saudacao", "sobre"]
+        fields = ["publicada", "whatsapp", "saudacao", "sobre", "cor_topo", "capa", "logo_fundo_branco"]
 
 
 class ProdutoVitrineSerializer(serializers.ModelSerializer):

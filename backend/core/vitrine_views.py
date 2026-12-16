@@ -9,7 +9,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from . import planos
-from .imagens import processar_foto_vitrine
+from .imagens import processar_capa_vitrine, processar_foto_vitrine
 from .models import ProdutoVitrine, Servico, Vitrine, apagar_arquivo_apos_commit
 from .serializers import ProdutoVitrineSerializer, ServicoVitrineSerializer, VitrineSerializer
 from .views import ESCRITA, LojaViewSet, PorPlanoEFuncao, exigir
@@ -17,6 +17,9 @@ from .vitrine import (MINUTOS_PREVIA, exigir_vaga_foto, exigir_vaga_item, gerar_
                       normalizar_whatsapp, travar_loja, whatsapp_da_vitrine)
 
 FUNCAO = "vitrine.editar"
+# Aparência (cor, capa e fundo da logo): exige o mesmo recurso do plano que a logo da loja.
+RECURSO_APARENCIA = "administracao"
+CAMPOS_APARENCIA = ("cor_topo", "capa", "logo_fundo_branco")
 
 
 def exigir_apelido(loja):
@@ -25,28 +28,30 @@ def exigir_apelido(loja):
                                "detail": "Sua loja ainda não tem um apelido (endereço próprio). Fale com o suporte."})
 
 
+def resposta_config(loja, vitrine):
+    return Response({
+        **VitrineSerializer(vitrine).data,
+        "whatsapp_efetivo": whatsapp_da_vitrine(loja, vitrine),
+        "link": link_da_vitrine(loja),
+        "uso": planos.uso_vitrine(loja),
+    })
+
+
 class VitrineView(APIView):
     """Configuração, uso do plano e link."""
     permission_classes = [PorPlanoEFuncao]
     recursos = {"*": "vitrine"}
     funcoes = exigir(FUNCAO, ("get", "patch"))
 
-    @staticmethod
-    def _resposta(loja, vitrine):
-        return Response({
-            **VitrineSerializer(vitrine).data,
-            "whatsapp_efetivo": whatsapp_da_vitrine(loja, vitrine),
-            "link": link_da_vitrine(loja),
-            "uso": planos.uso_vitrine(loja),
-        })
-
     def get(self, request):
         loja = request.user.loja
-        return self._resposta(loja, Vitrine.objects.filter(loja=loja).first() or Vitrine(loja=loja))
+        return resposta_config(loja, Vitrine.objects.filter(loja=loja).first() or Vitrine(loja=loja))
 
     def patch(self, request):
         with transaction.atomic():
             loja = travar_loja(request.user.loja_id)
+            if isinstance(request.data, dict) and any(campo in request.data for campo in CAMPOS_APARENCIA):
+                planos.exigir_recurso(loja, RECURSO_APARENCIA)
             vitrine, _ = Vitrine.objects.get_or_create(loja=loja)
             s = VitrineSerializer(vitrine, data=request.data, partial=True)
             s.is_valid(raise_exception=True)
@@ -59,7 +64,7 @@ class VitrineView(APIView):
             vitrine = s.save()
             if vitrine.publicada and ("publicada" in dados or "whatsapp" in dados):
                 self._exigir_publicavel(loja, vitrine)  # o erro desfaz a transação
-        return self._resposta(loja, vitrine)
+        return resposta_config(loja, vitrine)
 
     @staticmethod
     def _exigir_publicavel(loja, vitrine):
@@ -67,6 +72,41 @@ class VitrineView(APIView):
         if not whatsapp_da_vitrine(loja, vitrine):
             raise ValidationError({"code": "whatsapp_vitrine",
                                    "detail": "Informe um WhatsApp válido, com DDD, para publicar a vitrine."})
+
+
+class VitrineCapaView(APIView):
+    """Banner do topo: POST envia ou troca (campo "capa"), DELETE remove. Não conta no limite de fotos."""
+    permission_classes = [PorPlanoEFuncao]
+    parser_classes = [MultiPartParser, FormParser]
+    recursos = {"*": RECURSO_APARENCIA}
+    funcoes = exigir(FUNCAO, ("post", "delete"))
+
+    def post(self, request):
+        conteudo = processar_capa_vitrine(request.FILES.get("capa"))  # fora da trava: é a parte demorada
+        novo = None
+        try:
+            with transaction.atomic():
+                loja = travar_loja(request.user.loja_id)
+                vitrine, _ = Vitrine.objects.get_or_create(loja=loja)
+                apagar_arquivo_apos_commit(vitrine.capa)
+                vitrine.capa.save("capa.webp", conteudo, save=False)
+                novo = vitrine.capa
+                vitrine.save(update_fields=["capa"])
+        except Exception:
+            if novo:  # o banco voltou atrás: não deixa arquivo órfão
+                novo.storage.delete(novo.name)
+            raise
+        return resposta_config(loja, vitrine)
+
+    def delete(self, request):
+        with transaction.atomic():
+            loja = travar_loja(request.user.loja_id)
+            vitrine = Vitrine.objects.filter(loja=loja).first() or Vitrine(loja=loja)
+            if vitrine.capa:
+                apagar_arquivo_apos_commit(vitrine.capa)
+                vitrine.capa = None
+                vitrine.save(update_fields=["capa"])
+        return resposta_config(loja, vitrine)
 
 
 class VitrinePreviaView(APIView):
