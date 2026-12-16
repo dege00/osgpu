@@ -5,7 +5,7 @@ import uuid
 from decimal import Decimal
 
 from django.contrib.auth.models import AbstractUser
-from django.core.validators import MinValueValidator
+from django.core.validators import MinValueValidator, RegexValidator
 from django.db import models, transaction
 from django.db.models import Max
 from django.db.models.functions import Lower
@@ -60,7 +60,7 @@ def caminho_login_video(instance, filename):
 
 
 def caminho_foto_vitrine(instance, filename):
-    """Sempre WebP (processar_foto_vitrine), com nome novo a cada envio.
+    """Foto de produto ou capa: sempre WebP (core/imagens.py), com nome novo a cada envio.
 
     A pasta é um código fixo da loja, e não o id dela: o endereço aparece na página pública.
     """
@@ -208,6 +208,11 @@ class Vitrine(models.Model):
     whatsapp = models.CharField(max_length=20, blank=True, default="")  # vazio = telefone da loja
     saudacao = models.CharField(max_length=150, blank=True, default="")
     sobre = models.CharField("Sobre (endereço, horário)", max_length=300, blank=True, default="")
+    # Aparência do topo: só o plano Completo edita (core/vitrine_views.py), mas o que foi gravado continua valendo.
+    cor_topo = models.CharField(max_length=7, blank=True, default="", validators=[
+        RegexValidator(r"^#[0-9A-Fa-f]{6}\Z", "Cor inválida. Use o formato #RRGGBB.")])  # vazio = cor do tema
+    capa = models.ImageField(upload_to=caminho_foto_vitrine, blank=True, null=True)
+    logo_fundo_branco = models.BooleanField("Fundo branco atrás da logo", default=False)
 
     def __str__(self):
         return f"Vitrine de {self.loja}"
@@ -247,6 +252,11 @@ def apagar_arquivo_apos_commit(arquivo):
 def apagar_foto_do_produto(sender, instance, **kwargs):
     # Sinal, e não delete(): vale também na exclusão em lote e em cascata (excluir a loja).
     apagar_arquivo_apos_commit(instance.foto)
+
+
+@receiver(post_delete, sender=Vitrine)
+def apagar_capa_da_vitrine(sender, instance, **kwargs):
+    apagar_arquivo_apos_commit(instance.capa)
 
 
 class OrdemServico(PorLoja):
