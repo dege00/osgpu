@@ -3,9 +3,9 @@ import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import {
   ClipboardList, LayoutDashboard, LogOut, Monitor, Moon, Package, PanelLeftClose, PanelLeftOpen,
-  Settings, Sun, UserCog, Users, Wallet, Wrench,
+  Settings, Store, Sun, UserCog, Users, Wallet, Wrench,
 } from 'lucide-vue-next'
-import { auth, aviso, logout, pode, temRecurso } from './api'
+import { auth, aviso, logout, pode, podeAbrirVitrine, temRecurso } from './api'
 import { alternarModo, modo } from './composables/useModoVisual'
 import LogoSecreta from './components/LogoSecreta.vue'
 import PainelTema from './components/PainelTema.vue'
@@ -18,6 +18,8 @@ const abas = computed(() => [
   // Estoque e Financeiro somem se o plano da loja não os inclui (menu lateral e barra do celular).
   ...(temRecurso('estoque') ? [{ to: '/estoque', t: 'Estoque', i: Package }] : []),
   { to: '/servicos', t: 'Serviços', i: Wrench },
+  // Única exceção à regra do plano: no grátis, o administrador vê o item e a tela mostra como contratar.
+  ...(podeAbrirVitrine() ? [{ to: '/minha-loja', t: 'Minha Loja', i: Store }] : []),
   ...(pode('financeiro.ver') && temRecurso('financeiro') ? [{ to: '/financeiro', t: 'Financeiro', i: Wallet }] : []),
   // Ajustes: recurso "ajustes" (o grátis troca a senha pelo link da tela Início).
   // Usuários: recurso "administracao" (só o completo).

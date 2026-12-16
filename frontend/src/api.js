@@ -38,16 +38,30 @@ function renovarUnico() {
   return renovando
 }
 
-export async function api(path, { method = 'GET', body, form, blob } = {}, retry = true) {
+// Igual ao fetch, mas avisa o andamento do envio (0 a 100), que o fetch não informa.
+function enviarComProgresso(url, { method, headers, body }, aoProgredir) {
+  return new Promise((resolve, reject) => {
+    const x = new XMLHttpRequest()
+    x.open(method, url)
+    Object.entries(headers).forEach(([k, v]) => x.setRequestHeader(k, v))
+    x.upload.onprogress = (e) => { if (e.lengthComputable) aoProgredir(Math.round((e.loaded / e.total) * 100)) }
+    x.onload = () => resolve(new Response(x.status === 204 ? null : x.responseText, { status: x.status }))
+    x.onerror = () => reject(new Error('Sem conexão. Tente de novo.'))
+    x.send(body)
+  })
+}
+
+export async function api(path, { method = 'GET', body, form, blob, aoProgredir } = {}, retry = true) {
   const headers = {}
   if (auth.access) headers.Authorization = `Bearer ${auth.access}`
   if (body) headers['Content-Type'] = 'application/json'
-  const r = await fetch('/api' + path, { method, headers, body: form || (body ? JSON.stringify(body) : undefined) })
+  const pedido = { method, headers, body: form || (body ? JSON.stringify(body) : undefined) }
+  const r = await (aoProgredir ? enviarComProgresso('/api' + path, pedido, aoProgredir) : fetch('/api' + path, pedido))
   // Não tenta renovar nas próprias rotas de autenticação (evita laço).
   const rotaAuth = path === '/auth/login/' || path === '/auth/refresh/'
   if (r.status === 401 && retry && auth.refresh && !rotaAuth) {
     const res = await renovarUnico()
-    if (res.ok) return api(path, { method, body, form, blob }, false)
+    if (res.ok) return api(path, { method, body, form, blob, aoProgredir }, false)
     if (res.status === 401 || res.status === 400) {
       logout()  // refresh inválido/expirado: a sessão acabou de verdade
     } else {
@@ -80,6 +94,10 @@ export const temRecurso = (recurso) => {
   const recursos = auth.user?.loja?.recursos
   return Array.isArray(recursos) ? recursos.includes(recurso) : true
 }
+
+// Tela "Minha Loja": quem edita a vitrine ou, num plano sem ela, o administrador (vê a propaganda).
+export const podeAbrirVitrine = () =>
+  temRecurso('vitrine') ? pode('vitrine.editar') : auth.user?.cargo === 'admin'
 
 export const MSG_PLANO = 'Este recurso não está no seu plano.'
 
