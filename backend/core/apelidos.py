@@ -11,6 +11,7 @@ APELIDOS_RESERVADOS = (
     "login", "os", "clientes", "estoque", "servicos", "financeiro", "usuarios",
     "configuracoes", "r", "api", "admin", "media", "static", "assets", "sw.js",
     "manifest.webmanifest", "favicon.ico", "robots.txt", "senha", "vitrine",
+    "minha-loja",
 )
 
 _RESERVADOS = frozenset(APELIDOS_RESERVADOS)
