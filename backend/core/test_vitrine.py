@@ -87,9 +87,9 @@ class PlanoTest(BaseVitrine):
         self.assertEqual(ProdutoVitrine.objects.get().nome, produto.nome)
         self.assertEqual(itens_visiveis_vitrine(loja), [])
 
-    def test_basico_30_itens_e_o_31o_bloqueado(self):
+    def test_basico_10_itens_e_o_11o_bloqueado(self):
         self.entrar("basico")
-        for i in range(30):
+        for i in range(10):
             self.assertEqual(self.criar().status_code, 201, i)
         self.assert_code(self.criar(), 403, "limite_itens_vitrine")
         # Oculto não conta; para mostrar, precisa de vaga.
@@ -104,7 +104,7 @@ class PlanoTest(BaseVitrine):
 
     def test_marcar_servico_conta_como_item_e_o_lote_e_tudo_ou_nada(self):
         loja = self.lojas["basico"]
-        self.produtos(loja, 28)
+        self.produtos(loja, 8)
         servicos = [Servico.objects.create(loja=loja, nome=f"S{i}") for i in range(3)]
         self.entrar("basico")
         self.assert_code(self.marcar(servicos), 403, "limite_itens_vitrine")
@@ -119,7 +119,7 @@ class PlanoTest(BaseVitrine):
     def test_servico_reativado_sem_vaga_sai_da_vitrine(self):
         loja = self.lojas["basico"]
         com_vaga, sem_vaga = (Servico.objects.create(loja=loja, nome=n, ativo=False, na_vitrine=True) for n in "AB")
-        self.produtos(loja, 29)
+        self.produtos(loja, 9)
         self.entrar("basico")
         for s, esperado in ((com_vaga, True), (sem_vaga, False)):
             r = self.client.patch(f"/api/servicos/{s.pk}/", {"ativo": True}, format="json")
@@ -133,7 +133,7 @@ class PlanoTest(BaseVitrine):
 
     def _limite_de_fotos(self, plano, limite):
         loja = self.lojas[plano]
-        produtos = self.produtos(loja, limite + 1 if plano == "completo" else 30, com_foto=limite - 1)
+        produtos = self.produtos(loja, limite + 1 if plano == "completo" else 10, com_foto=limite - 1)
         self.entrar(plano)
         ultimo, extra = produtos[limite - 1], produtos[limite]
         self.assertEqual(self.enviar_foto(ultimo).status_code, 200)
@@ -142,8 +142,8 @@ class PlanoTest(BaseVitrine):
         self.assertEqual(self.client.delete(f"{PRODUTOS}{ultimo.pk}/foto/").status_code, 200)
         self.assertEqual(self.enviar_foto(extra).status_code, 200)
 
-    def test_basico_20_fotos_e_a_21a_bloqueada(self):
-        self._limite_de_fotos("basico", 20)
+    def test_basico_5_fotos_e_a_6a_bloqueada(self):
+        self._limite_de_fotos("basico", 5)
 
     def test_completo_80_fotos_e_a_81a_bloqueada(self):
         self._limite_de_fotos("completo", 80)
@@ -166,7 +166,7 @@ class PlanoTest(BaseVitrine):
 
     def test_resumo_dos_comandos(self):
         self.produtos(self.lojas["basico"], 3, com_foto=2)
-        self.assertIn("Vitrine: 3 de 30 itens, 2 de 20 fotos", planos.resumo_da_loja(self.lojas["basico"]))
+        self.assertIn("Vitrine: 3 de 10 itens, 2 de 5 fotos", planos.resumo_da_loja(self.lojas["basico"]))
         self.assertIn("Vitrine: não incluída no plano", planos.resumo_da_loja(self.lojas["gratis"]))
         self.assertIn("Vitrine: 0 (sem limite) itens, 0 de 80 fotos", planos.resumo_da_loja(self.lojas["completo"]))
 
@@ -187,14 +187,14 @@ class PlanoTest(BaseVitrine):
 
 
 class ItensVisiveisTest(BaseVitrine):
-    def test_baixar_de_plano_nao_apaga_e_corta_em_30_itens_e_20_fotos(self):
+    def test_baixar_de_plano_nao_apaga_e_corta_em_10_itens_e_5_fotos(self):
         loja = self.lojas["completo"]
         self.produtos(loja, 50, com_foto=40)
         loja.plano = "basico"
         loja.save()
         itens = itens_visiveis_vitrine(loja)
-        self.assertEqual([i["nome"] for i in itens], [f"Produto {i:03d}" for i in range(30)])
-        self.assertEqual([bool(i["foto"]) for i in itens], [True] * 20 + [False] * 10)
+        self.assertEqual([i["nome"] for i in itens], [f"Produto {i:03d}" for i in range(10)])
+        self.assertEqual([bool(i["foto"]) for i in itens], [True] * 5 + [False] * 5)
         self.assertEqual(ProdutoVitrine.objects.filter(loja=loja).count(), 50)
         self.assertEqual(ProdutoVitrine.objects.filter(loja=loja).exclude(foto="").count(), 40)
         # Acima do limite: cria e envia foto nova, não; edita, sim.
@@ -203,7 +203,7 @@ class ItensVisiveisTest(BaseVitrine):
         primeiro = ProdutoVitrine.objects.filter(loja=loja).first()
         r = self.client.patch(f"{PRODUTOS}{primeiro.pk}/", {"esgotado": True}, format="json")
         self.assertEqual(r.status_code, 200)
-        self.assertEqual(self.client.get("/api/vitrine/").data["uso"]["itens"], {"usados": 50, "limite": 30, "restantes": 0})
+        self.assertEqual(self.client.get("/api/vitrine/").data["uso"]["itens"], {"usados": 50, "limite": 10, "restantes": 0})
 
     def test_ordem_precos_e_o_que_fica_de_fora(self):
         loja = self.lojas["basico"]
@@ -507,8 +507,8 @@ class ConfiguracaoTest(BaseVitrine):
         self.assertEqual(r.data, {
             "publicada": False, "whatsapp": "", "saudacao": "", "sobre": "", "whatsapp_efetivo": None, "link": None,
             "cor_topo": "", "capa": None, "logo_fundo_branco": False,
-            "uso": {"itens": {"usados": 0, "limite": 30, "restantes": 30},
-                    "fotos": {"usados": 0, "limite": 20, "restantes": 20}}})
+            "uso": {"itens": {"usados": 0, "limite": 10, "restantes": 10},
+                    "fotos": {"usados": 0, "limite": 5, "restantes": 5}}})
         self.assertFalse(Vitrine.objects.exists())
 
     @override_settings(VITRINE_URL_BASE="https://exemplo.test")
@@ -599,7 +599,7 @@ class ConcorrenciaTest(TransactionTestCase):
     def test_duas_criacoes_simultaneas_nao_passam_do_limite(self):
         loja = Loja.objects.create(nome="Concorrência", plano="basico")
         admin = Usuario.objects.create_user("admin_conc", password=SENHA, loja=loja, cargo="admin")
-        ProdutoVitrine.objects.bulk_create([ProdutoVitrine(loja=loja, nome=str(i)) for i in range(29)])
+        ProdutoVitrine.objects.bulk_create([ProdutoVitrine(loja=loja, nome=str(i)) for i in range(9)])
         largada, resultados = threading.Barrier(2), []
 
         def criar():

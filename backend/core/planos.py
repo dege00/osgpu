@@ -50,7 +50,7 @@ PLANOS = {
     "gratis": {"rotulo": "Grátis", "recursos": _GRATIS, "limite_os_mes": 10, "limite_usuarios": 1,
                "limite_itens_vitrine": 0, "limite_fotos_vitrine": 0},
     "basico": {"rotulo": "Básico", "recursos": _BASICO, "limite_os_mes": None, "limite_usuarios": 1,
-               "limite_itens_vitrine": 30, "limite_fotos_vitrine": 20},
+               "limite_itens_vitrine": 10, "limite_fotos_vitrine": 5},
     "completo": {"rotulo": "Completo", "recursos": TODOS, "limite_os_mes": None, "limite_usuarios": 3,
                  "limite_itens_vitrine": None, "limite_fotos_vitrine": 80},
 }

@@ -182,12 +182,12 @@ class ConteudoTest(BasePagina):
 
     def test_corte_depois_de_baixar_de_plano(self):
         loja = self.lojas["completo"]
-        self.produtos(loja, 40, com_foto=40)
-        self.assertEqual(self.abrir("loja-completo").html.count("<li "), 40)
+        self.produtos(loja, 20, com_foto=20)
+        self.assertEqual(self.abrir("loja-completo").html.count("<li "), 20)
         Loja.objects.filter(pk=loja.pk).update(plano="basico")
         html = self.abrir("loja-completo").html
-        self.assertEqual((html.count("<li "), html.count('<img class="foto"')), (30, 20))
-        self.assertNotIn("Produto 030", html)
+        self.assertEqual((html.count("<li "), html.count('<img class="foto"')), (10, 5))
+        self.assertNotIn("Produto 010", html)
 
     def test_mensagens_do_whatsapp(self):
         self.produto("A & B #1", preco=Decimal("1234.56"))
