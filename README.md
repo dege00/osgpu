@@ -1,1 +1,1 @@
-osgpu
+osgpu 2.0
